@@ -1,6 +1,12 @@
 import { Clock, Context, Effect, Layer, Schema } from "effect";
 
 import { API_TOKEN_PREFIX, Auth, BOARD_SCOPE, hashToken } from "./auth.js";
+import {
+  PlatformTokens,
+  platformForIssuer,
+  unverifiedIssuer,
+} from "./platform-token.js";
+import type { PlatformSettings } from "./platforms.js";
 import { PROFILE_HEADER, handleFromEmail, parseProfile } from "./principal.js";
 import type { Principal } from "./principal.js";
 import { Unauthenticated } from "./unauthenticated.js";
@@ -43,6 +49,7 @@ export class PrincipalResolver extends Context.Service<
     Effect.gen(function* makePrincipalResolver() {
       const { instance } = yield* Auth;
       const context = yield* Effect.promise(() => instance.$context);
+      const platformTokens = yield* PlatformTokens;
 
       const findUser = Effect.fnUntraced(function* findUser(
         id: string,
@@ -140,6 +147,20 @@ export class PrincipalResolver extends Context.Service<
         } as const;
       });
 
+      const fromPlatformToken = Effect.fnUntraced(function* fromPlatformToken(
+        platform: PlatformSettings,
+        token: string
+      ) {
+        const id = yield* platformTokens.resolveUserId(platform, token);
+
+        const user = yield* findUser(
+          id,
+          "The platform token's person no longer exists"
+        );
+
+        return { ...user, kind: "platform", profile: undefined } as const;
+      });
+
       const fromSession = Effect.fnUntraced(function* fromSession(
         headers: Headers
       ) {
@@ -169,6 +190,17 @@ export class PrincipalResolver extends Context.Service<
 
         if (token.startsWith(API_TOKEN_PREFIX)) {
           return yield* fromApiToken(token);
+        }
+
+        const issuer = unverifiedIssuer(token);
+
+        const platform =
+          issuer === undefined
+            ? undefined
+            : platformForIssuer(platformTokens.platforms, issuer);
+
+        if (platform !== undefined) {
+          return yield* fromPlatformToken(platform, token);
         }
 
         return yield* fromOAuthToken(token);

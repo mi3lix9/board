@@ -6,7 +6,8 @@ import { betterAuth, getCurrentAdapter } from "better-auth";
 import type { BetterAuthOptions } from "better-auth";
 import { APIError } from "better-auth/api";
 import { getMigrations } from "better-auth/db/migration";
-import { Context, Effect, Layer, Option, Redacted } from "effect";
+import { genericOAuth } from "better-auth/plugins";
+import { Context, Effect, Layer, Option, Redacted, Schema } from "effect";
 import { Pool } from "pg";
 
 import { AuthConfig } from "./auth-config.js";
@@ -14,6 +15,14 @@ import type { AuthSettings } from "./auth-config.js";
 import { AuthStartupError } from "./auth-startup-error.js";
 import { ensureSqliteDirectory } from "./database-target.js";
 import type { DatabaseTarget } from "./database-target.js";
+import { platformOriginOf } from "./platform-origin.js";
+import {
+  RawProfile,
+  claimsOfRawProfile,
+  discoveryUrlOf,
+  platformById,
+  profileOf,
+} from "./platforms.js";
 import { decideSignup } from "./signup.js";
 import type { Candidate } from "./signup.js";
 
@@ -73,8 +82,30 @@ const makeDatabase = (target: DatabaseTarget) =>
         )
       );
 
+const decodeRawProfile = Schema.decodeUnknownSync(RawProfile);
+
+const neverTaken = () => Promise.resolve(false);
+
+// @effect-diagnostics-next-line asyncFunction:off -- Better Auth's mapProfileToUser is a Promise-returning callback.
+const mapPlatformProfile = async (
+  platformId: string,
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- Better Auth hands over the raw provider profile; it is decoded with `RawProfile` on the first line.
+  profile: unknown
+) => {
+  const { email, emailVerified, name } = await profileOf(
+    platformId,
+    claimsOfRawProfile(decodeRawProfile(profile)),
+    neverTaken
+  );
+
+  return { email, emailVerified, name };
+};
+
 export interface PersonHooks {
-  readonly admit: (candidate: Candidate) => Promise<string | undefined>;
+  readonly admit: (
+    candidate: Candidate,
+    platformId: string | undefined
+  ) => Promise<string | null>;
   readonly created: () => Promise<void>;
 }
 
@@ -88,16 +119,22 @@ const makeOptions = (settings: AuthSettings, hooks: PersonHooks) =>
             await hooks.created();
           },
           // @effect-diagnostics-next-line asyncFunction:off -- Better Auth's databaseHooks are Promise-returning callbacks.
-          before: async (user: {
-            readonly email: string;
-            readonly emailVerified?: boolean | null | undefined;
-          }) => {
-            const refusal = await hooks.admit({
-              email: user.email,
-              emailVerified: user.emailVerified === true,
-            });
+          before: async (
+            user: {
+              readonly email: string;
+              readonly emailVerified?: boolean | null | undefined;
+            },
+            context?: Parameters<typeof platformOriginOf>[0]
+          ) => {
+            const refusal = await hooks.admit(
+              {
+                email: user.email,
+                emailVerified: user.emailVerified === true,
+              },
+              platformOriginOf(context)
+            );
 
-            if (refusal !== undefined) {
+            if (refusal !== null) {
               // oxlint-disable-next-line only-throw-error -- Better Auth turns a thrown APIError into the HTTP refusal.
               throw new APIError("FORBIDDEN", { message: refusal });
             }
@@ -115,6 +152,28 @@ const makeOptions = (settings: AuthSettings, hooks: PersonHooks) =>
     basePath: AUTH_BASE_PATH,
     emailAndPassword: { enabled: true },
     plugins: [
+      genericOAuth({
+        config: settings.platforms.flatMap((platform) =>
+          platform.clientId === undefined
+            ? []
+            : [
+                {
+                  clientId: platform.clientId,
+                  clientSecret:
+                    platform.clientSecret === undefined
+                      ? undefined
+                      : Redacted.value(platform.clientSecret),
+                  discoveryUrl: discoveryUrlOf(platform.issuer),
+                  mapProfileToUser: (profile) =>
+                    mapPlatformProfile(platform.id, profile),
+                  name: platform.name,
+                  pkce: true,
+                  providerId: platform.id,
+                  scopes: ["openid", "email", "profile"],
+                },
+              ]
+        ),
+      }),
       apiKey({
         defaultPrefix: API_TOKEN_PREFIX,
         enableSessionForAPIKeys: false,
@@ -187,14 +246,16 @@ export class Auth extends Context.Service<
 
       const instance = makeInstance(settings, database, {
         // @effect-diagnostics-next-line asyncFunction:off -- Better Auth's databaseHooks are Promise-returning callbacks.
-        admit: async (candidate) => {
-          const decision = decideSignup(
-            settings.signup,
-            candidate,
-            await countPeople()
-          );
+        admit: async (candidate, platformId) => {
+          const openPlatform =
+            platformId !== undefined &&
+            platformById(settings.platforms, platformId)?.signup === "open";
 
-          return decision.allowed ? undefined : decision.reason;
+          const decision = openPlatform
+            ? { allowed: true as const }
+            : decideSignup(settings.signup, candidate, await countPeople());
+
+          return decision.allowed ? null : decision.reason;
         },
         created: () =>
           runPromise(

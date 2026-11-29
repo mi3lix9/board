@@ -1,6 +1,11 @@
 import { Effect, Option, Schema } from "effect";
 
-import { AuthConfig, AuthRoutes, authLiveWith } from "../src/index.js";
+import {
+  AuthConfig,
+  AuthRoutes,
+  PrincipalResolver,
+  authLiveWith,
+} from "../src/index.js";
 
 export const PUBLIC_URL = "http://board.test";
 
@@ -77,4 +82,81 @@ export const signUp = Effect.fnUntraced(function* signUp(
   });
 
   return cookieOf(response);
+});
+
+export const resolveWith = (headers: Record<string, string>) =>
+  PrincipalResolver.pipe(
+    Effect.flatMap((resolver) => resolver.resolve(new Headers(headers)))
+  );
+
+export const Registered = Schema.Struct({
+  application_type: Schema.optional(Schema.String),
+  client_id: Schema.String,
+});
+
+const base64Url = (bytes: Uint8Array) =>
+  btoa(String.fromCodePoint(...bytes))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/[=]+$/u, "");
+
+export const pkcePair = Effect.gen(function* makePkcePair() {
+  const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32)));
+
+  const digest = yield* Effect.promise(() =>
+    crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))
+  );
+
+  return { challenge: base64Url(new Uint8Array(digest)), verifier };
+});
+
+export const register = (body: JsonBody) =>
+  sendJson("/api/auth/oauth2/register", {
+    client_name: "Test Agent",
+    token_endpoint_auth_method: "none",
+    ...body,
+  });
+
+export const REDIRECT = "http://127.0.0.1:53682/callback";
+
+export const authorize = Effect.fnUntraced(function* authorize(
+  cookie: string,
+  clientId: string,
+  challenge: string,
+  method: string
+) {
+  const query = new URLSearchParams({
+    client_id: clientId,
+    code_challenge: challenge,
+    code_challenge_method: method,
+    redirect_uri: REDIRECT,
+    response_type: "code",
+    scope: "board",
+    state: "state-1",
+  });
+
+  return yield* send(`/api/auth/oauth2/authorize?${query.toString()}`, {
+    headers: { cookie },
+  });
+});
+
+export const approve = Effect.fnUntraced(function* approve(
+  cookie: string,
+  consentUrl: string,
+  decision: "approve" | "deny"
+) {
+  const page = new URL(consentUrl);
+
+  return yield* send("/consent", {
+    body: new URLSearchParams({
+      decision,
+      oauth_query: page.search.slice(1),
+      scope: "board",
+    }),
+    headers: {
+      "content-type": "application/x-www-form-urlencoded",
+      cookie,
+    },
+    method: "POST",
+  });
 });

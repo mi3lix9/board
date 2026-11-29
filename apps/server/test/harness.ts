@@ -5,7 +5,7 @@ import {
   authLiveWith,
   sqliteTarget,
 } from "@mighty-board/auth";
-import type { SignupPolicy } from "@mighty-board/auth";
+import type { PlatformSettings, SignupPolicy } from "@mighty-board/auth";
 import { Board } from "@mighty-board/board";
 import type { BoardLog } from "@mighty-board/board";
 import { Context, Effect, Layer, Option, Schema, Stream } from "effect";
@@ -75,6 +75,7 @@ const infrastructure = Board.layer().pipe(
 
 export interface RestrictedOptions {
   readonly access: AccessOptions;
+  readonly platforms?: readonly PlatformSettings[];
   readonly signup: SignupPolicy;
 }
 
@@ -92,6 +93,7 @@ const restrictedInfrastructure = (options: RestrictedOptions) =>
     Layer.provideMerge(
       authLiveWith(
         AuthConfig.settings({
+          platforms: options.platforms ?? [],
           publicUrl: PUBLIC_URL,
           secret: SECRET,
           signup: options.signup,

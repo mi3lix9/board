@@ -6,6 +6,8 @@ import {
   sqliteTarget,
 } from "./database-target.js";
 import type { DatabaseTarget } from "./database-target.js";
+import { platformsConfig, parsePlatforms } from "./platforms.js";
+import type { PlatformSettings } from "./platforms.js";
 import { openSignup, signupConfig } from "./signup.js";
 import type { SignupPolicy } from "./signup.js";
 
@@ -17,6 +19,7 @@ export interface GithubCredentials {
 export interface AuthSettings {
   readonly database: DatabaseTarget;
   readonly github: Option.Option<GithubCredentials>;
+  readonly platforms: readonly PlatformSettings[];
   readonly publicUrl: string;
   readonly secret: Redacted.Redacted;
   readonly signup: SignupPolicy;
@@ -28,6 +31,7 @@ const settingsConfig = Config.all({
   ),
   githubClientId: Config.option(Config.String("GITHUB_CLIENT_ID")),
   githubClientSecret: Config.option(Config.Redacted("GITHUB_CLIENT_SECRET")),
+  platforms: platformsConfig,
   publicUrl: Config.String("PUBLIC_URL"),
   secret: Config.Redacted("AUTH_SECRET"),
   signup: signupConfig("closed"),
@@ -43,6 +47,10 @@ export class AuthConfig extends Context.Service<AuthConfig, AuthSettings>()(
     Effect.gen(function* readAuthConfig() {
       const parsed = yield* settingsConfig;
 
+      const platforms = yield* Effect.fromResult(
+        parsePlatforms(parsed.platforms)
+      );
+
       return AuthConfig.of({
         database: yield* parseDatabaseUrl(Redacted.value(parsed.databaseUrl)),
         github: Option.zipWith(
@@ -50,6 +58,7 @@ export class AuthConfig extends Context.Service<AuthConfig, AuthSettings>()(
           parsed.githubClientSecret,
           (clientId, clientSecret) => ({ clientId, clientSecret })
         ),
+        platforms,
         publicUrl: normalizePublicUrl(parsed.publicUrl),
         secret: parsed.secret,
         signup: parsed.signup,
@@ -59,6 +68,7 @@ export class AuthConfig extends Context.Service<AuthConfig, AuthSettings>()(
 
   static settings(input: {
     readonly database?: DatabaseTarget;
+    readonly platforms?: readonly PlatformSettings[];
     readonly publicUrl: string;
     readonly secret: string;
     readonly signup?: SignupPolicy;
@@ -68,6 +78,7 @@ export class AuthConfig extends Context.Service<AuthConfig, AuthSettings>()(
       AuthConfig.of({
         database: input.database ?? sqliteTarget(":memory:"),
         github: Option.none(),
+        platforms: input.platforms ?? [],
         publicUrl: normalizePublicUrl(input.publicUrl),
         secret: Redacted.make(input.secret),
         signup: input.signup ?? openSignup,

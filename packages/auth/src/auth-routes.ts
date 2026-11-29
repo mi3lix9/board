@@ -11,6 +11,8 @@ const REGISTER_PATH = `${AUTH_BASE_PATH}/oauth2/register`;
 
 const AUTHORIZE_PATH = `${AUTH_BASE_PATH}/oauth2/authorize`;
 
+const PLATFORMS_PATH = `${AUTH_BASE_PATH}/platforms`;
+
 const SIGN_IN_PATH = "/sign-in";
 
 const AUTH_SERVER_METADATA = "/.well-known/oauth-authorization-server";
@@ -103,6 +105,15 @@ export class AuthRoutes extends Context.Service<
           resource: `${publicUrl}/mcp`,
           scopes_supported: [BOARD_SCOPE],
         })
+      );
+
+      const listPlatforms = Effect.sync(() =>
+        Response.json(
+          settings.platforms
+            .filter((platform) => platform.clientId !== undefined)
+            .map(({ id, name }) => ({ id, name })),
+          { headers: { "cache-control": "no-store" } }
+        )
       );
 
       const signInUrl = (next: string) => {
@@ -243,6 +254,10 @@ export class AuthRoutes extends Context.Service<
 
         if (path === REGISTER_PATH && method === "POST") {
           return guardedRegistration(request);
+        }
+
+        if (path === PLATFORMS_PATH && method === "GET") {
+          return listPlatforms;
         }
 
         if (path === AUTHORIZE_PATH && method === "GET") {

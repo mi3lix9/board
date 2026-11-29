@@ -57,3 +57,7 @@ export type {
   SignupMode,
   SignupPolicy,
 } from "./signup.js";
+
+export { parsePlatforms } from "./platforms.js";
+
+export type { PlatformSettings } from "./platforms.js";
