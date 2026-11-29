@@ -35,7 +35,7 @@ Use an explicit result union when a known error should move the machine into a f
 
 Define each side effect with `createEffectLogic` outside the machine:
 
-```ts nocheck="Template with placeholder Thing names; packages/core/src/inspect-machine.ts is the compiled original."
+```ts nocheck="Template with placeholder Thing names; the template is not compiled."
 const performWork = createEffectLogic({
   effect: ({ input }) => ThingService.use((service) => service.run(input.id)),
   schemas: { input: Schema.Struct({ id: Schema.String }) },
@@ -48,7 +48,7 @@ An actor is a running unit that processes events or performs work for a machine.
 
 Pass the actors and schemas to `setupEffect`, then call `createMachine`:
 
-```ts nocheck="Template with placeholder Thing names; packages/core/src/inspect-machine.ts is the compiled original."
+```ts nocheck="Template with placeholder Thing names; the template is not compiled."
 type ThingOutcome =
   | { readonly _tag: "Succeeded"; readonly value: ThingResult }
   | { readonly _tag: "Failed"; readonly error: ThingError };
@@ -98,14 +98,13 @@ XState owns states and moves between them. Effect owns side effects, errors, ser
 
 ## 4. Run it inside Effect
 
-Start the machine with `createEffectActor`. Do not use XState's `createActor`. Hand the actor to `watchActor` from `@mighty-board/capability/actor-watch`, then wait for it with `join` inside `Effect.scoped`:
+Start the machine with `createEffectActor`. Do not use XState's `createActor`. Wait for it with `join` inside `Effect.scoped`:
 
-```ts nocheck="Template with placeholder Thing names; packages/core/src/inspect-machine.ts is the compiled original."
+```ts nocheck="Template with placeholder Thing names; the template is not compiled."
 export const runThingMachine = Effect.fn("runThingMachine")(function* (
   id: string
 ) {
   const actor = yield* createEffectActor(thingMachine, { input: { id } });
-  yield* watchActor("thingMachine", actor);
   // @effect-diagnostics-next-line anyUnknownInErrorContext:off -- join exposes unknown machine failures; unexpected failures become defects with orDie.
   const outcome = yield* join(actor).pipe(Effect.orDie);
   if (outcome === undefined) {
@@ -117,8 +116,6 @@ export const runThingMachine = Effect.fn("runThingMachine")(function* (
   return outcome.value;
 }, Effect.scoped);
 ```
-
-`watchActor` does nothing until devtools runs the capability. Then `rat_list_actors`, `rat_list_transitions`, and `rat_get_actor` show every state and event. `rat-stack-patterns/watch-effect-actors` fails lint when a runtime module starts an actor without it.
 
 A missing result or machine-level error is a bug in this design. A known product error belongs in the final result. `join` has an `unknown` machine-error channel, so the example uses one narrow diagnostic override before `Effect.orDie`.
 

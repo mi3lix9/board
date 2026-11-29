@@ -72,7 +72,6 @@ The Model holds client state; update folds Messages into it. A property test che
 
 - Look for Drizzle queries, SQL dialects, or provider SDK calls outside their cartridge.
 - Call the application's port. Copy `packages/database/src/run-log.ts` and the provider Layer in `packages/database/src/d1.ts`. Subscriber adapters live in `packages/subscriber-delivery/`, outside core.
-- `rat-stack-boundaries/no-core-adapters` blocks provider adapters in core. **No fence yet** for all callers; candidate: a rule that restricts provider imports.
 
 ### Resources separate from the code that uses them
 
@@ -96,7 +95,7 @@ The Model holds client state; update folds Messages into it. A property test che
 
 - Look for status strings and booleans that encode modes, retries, cancellation, or legal event sequences.
 - Use a machine under `packages/core/src/`. Copy `packages/core/src/inspect-machine.ts`. Declare `createEffectLogic` actors; start only with `createEffectActor`.
-- `xstate-effect/no-inline-effect` and `rat-stack-patterns/watch-effect-actors` check how actors are declared and observed. `packages/core/test/inspect-machine.model.test.ts` checks histories. **No fence yet** banning ordinary actor startup; candidate: an Effect-machine startup rule.
+- `xstate-effect/no-inline-effect` checks how actors are declared. **No fence yet** banning ordinary actor startup; candidate: an Effect-machine startup rule.
 
 ### Two places approving writes
 

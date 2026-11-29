@@ -1,14 +1,3 @@
-export { CallWatch, type Around, type CallWatchService } from "./call-watch.js";
-
-export {
-  ActorWatch,
-  watchActor,
-  type ActorEvent,
-  type ActorSnapshot,
-  type ActorWatchService,
-  type WatchableActor,
-} from "./actor-watch.js";
-
 export {
   defineContract,
   failureSchemaOf,
@@ -36,21 +25,9 @@ export {
   type RouteParamsCheck,
 } from "./contract.js";
 
-export { aroundHandlers, implement } from "./implement.js";
+export { implement } from "./implement.js";
 
 export { Approval, ApprovalDenied, type ApprovalService } from "./approval.js";
-
-export {
-  searchCatalog,
-  signatureOf,
-  toCatalog,
-  toTypeScript,
-  type Catalog,
-  type CatalogEntry,
-  type SearchMatch,
-} from "./catalog.js";
-
-export { invokerFor, type Invoke, type InvokeOutcome } from "./invoker.js";
 
 export { toCommand, type ToCommandOptions } from "./to-command.js";
 
@@ -70,12 +47,6 @@ export {
   type MiddlewareOf,
   type ProvideMiddleware,
 } from "./to-http-api.js";
-
-export {
-  toToolkit,
-  type ToolkitProjection,
-  type ToolsOf,
-} from "./to-toolkit.js";
 
 export { toRpc, type ContractsOf, type RpcProjection } from "./to-rpc.js";
 

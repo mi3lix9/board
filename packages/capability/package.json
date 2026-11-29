@@ -14,21 +14,6 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
-    "./actor-watch": {
-      "types": "./src/actor-watch.ts",
-      "import": "./dist/actor-watch.js",
-      "default": "./dist/actor-watch.js"
-    },
-    "./call-watch": {
-      "types": "./src/call-watch.ts",
-      "import": "./dist/call-watch.js",
-      "default": "./dist/call-watch.js"
-    },
-    "./approval": {
-      "types": "./src/approval.ts",
-      "import": "./dist/approval.js",
-      "default": "./dist/approval.js"
-    },
     "./contract": {
       "types": "./src/contract.ts",
       "import": "./dist/contract.js",
@@ -44,30 +29,10 @@
       "import": "./dist/implement.js",
       "default": "./dist/implement.js"
     },
-    "./toolkit": {
-      "types": "./src/toolkit.ts",
-      "import": "./dist/toolkit.js",
-      "default": "./dist/toolkit.js"
-    },
-    "./http-api": {
-      "types": "./src/http-api.ts",
-      "import": "./dist/http-api.js",
-      "default": "./dist/http-api.js"
-    },
-    "./rpc": {
-      "types": "./src/rpc.ts",
-      "import": "./dist/rpc.js",
-      "default": "./dist/rpc.js"
-    },
     "./rpc-group": {
       "types": "./src/rpc-group.ts",
       "import": "./dist/rpc-group.js",
       "default": "./dist/rpc-group.js"
-    },
-    "./web-mcp": {
-      "types": "./src/to-web-mcp.ts",
-      "import": "./dist/to-web-mcp.js",
-      "default": "./dist/to-web-mcp.js"
     },
     "./mcp-server": {
       "types": "./src/to-mcp-server.ts",

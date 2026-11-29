@@ -21,7 +21,7 @@ export default defineConfig({
   ],
   jsPlugins: [
     createRequire(
-      new URL("packages/core/package.json", import.meta.url)
+      new URL("packages/fence/package.json", import.meta.url)
     ).resolve("@xstate/effect/oxlint"),
     "./scripts/oxlint-plugin-effect-tests.ts",
     "./scripts/oxlint-plugin-no-comments.ts",
@@ -44,16 +44,6 @@ export default defineConfig({
     typeAware: true,
   },
   overrides: [
-    {
-      files: ["packages/catalog/**/*.ts"],
-      rules: {
-        "unicorn/filename-case": [
-          "error",
-          { cases: { kebabCase: true, pascalCase: true } },
-        ],
-        "max-classes-per-file": ["error", 3],
-      },
-    },
     {
       files: [
         "**/*.{test,spec,test-d,spec-d}.{ts,tsx,js,jsx,mts,cts,mjs,cjs}",
@@ -133,20 +123,17 @@ export default defineConfig({
     "oxc/no-accumulating-spread": "error",
     "promise/prefer-await-to-then": "error",
     "rat-stack-boundaries/no-browser-globals-on-server": "error",
-    "rat-stack-boundaries/no-core-adapters": "error",
     "rat-stack-boundaries/no-cross-layer-imports": "error",
-    "rat-stack-boundaries/no-devtools-in-production": "error",
+    "rat-stack-boundaries/no-dev-folder-in-production": "error",
     "rat-stack-boundaries/no-hand-rolled-surface": "error",
     "rat-stack-patterns/acquire-release-constructs-in-acquire-body": "error",
     "rat-stack-patterns/contract-binding-matches-name": "error",
-    "rat-stack-patterns/flag-removal-date": "error",
     "rat-stack-patterns/no-hand-rolled-hex": "error",
     "rat-stack-patterns/no-module-level-mutable-state": "error",
     "rat-stack-patterns/no-shared-pending-cache": "error",
     "rat-stack-patterns/no-sleep-in-loop": "error",
     "rat-stack-patterns/retain-needs-stage-policy": "error",
     "rat-stack-patterns/shared-waiters": "error",
-    "rat-stack-patterns/watch-effect-actors": "error",
     "typescript/promise-function-async": "off",
     "unicorn/no-useless-undefined": ["error", { checkArguments: true }],
     "unicorn/throw-new-error": "off",

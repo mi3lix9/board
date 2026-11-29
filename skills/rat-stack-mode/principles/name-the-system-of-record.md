@@ -6,6 +6,6 @@ Name one authority per fact, its writer, and each derived copy. Give read models
 
 **Why:** A derived view cannot safely become a second authority.
 
-**Example:** `apps/site/scripts/generate-content.ts` derives backlinks from source pages. `RunLog` stores runs; it is not wired into production.
+**Example:** The board event log is the authority; the UI view model and Postgres projections derive from it.
 
-**Held by:** `add-a-store`, step 1; `uncomplect`, Two authorities; review for read-model rebuild and freshness.
+**Held by:** `uncomplect`, Two authorities; review for read-model rebuild and freshness.

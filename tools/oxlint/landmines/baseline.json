@@ -1,10 +1,4 @@
 {
-  "apps/cli/vitest.config.ts": [
-    {
-      "budget": ["config", ["test"], "testTimeout", "30000"],
-      "reason": "Suite test allowance for spawned CLI and published package end-to-end checks."
-    }
-  ],
   "apps/server/test/mcp-full.test.ts": [
     {
       "budget": [
@@ -20,7 +14,7 @@
       "reason": "The wait holds for the real 10 second progress slice to prove the loop continues past one slice; the 5 second default cannot cover it."
     }
   ],
-  "packages/core/vitest.config.ts": [
+  "packages/fence/vitest.config.ts": [
     {
       "budget": ["config", ["test"], "hookTimeout", "30000"],
       "reason": "Suite hook allowance for core lint and content fixture setup and cleanup."
@@ -30,26 +24,10 @@
       "reason": "Suite test allowance for Oxlint and checker subprocesses, content-cache fixtures, and model runs."
     }
   ],
-  "packages/core/vitest.parity.config.ts": [
+  "packages/fence/vitest.parity.config.ts": [
     {
       "budget": ["config", ["test"], "testTimeout", "30000"],
       "reason": "Suite test allowance for the Effect and TypeScript checker subprocess pair for each workspace."
-    }
-  ],
-  "packages/database/vitest.config.ts": [
-    {
-      "budget": ["config", ["test"], "hookTimeout", "30000"],
-      "reason": "Suite hook allowance for local SQLite and PGlite fixture setup and release."
-    },
-    {
-      "budget": ["config", ["test"], "testTimeout", "30000"],
-      "reason": "Suite test allowance for SQLite and PGlite migrations, startup, and queries."
-    }
-  ],
-  "packages/flags/vitest.config.ts": [
-    {
-      "budget": ["config", ["test"], "testTimeout", "30000"],
-      "reason": "Suite test allowance for flag transition and concurrent projection model runs."
     }
   ],
   "packages/turbo-cache/test/runtime.test.ts": [

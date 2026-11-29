@@ -9,7 +9,6 @@ import {
   Predicate,
   Schema,
 } from "effect";
-import { McpServer } from "effect/ai";
 import { CliOutput, Command } from "effect/cli";
 import { Etag, HttpPlatform, HttpRouter } from "effect/http";
 import { HttpApiTest } from "effect/http-api";
@@ -22,11 +21,8 @@ import {
   toCommand,
   toHttpApi,
   toRpc,
-  toToolkit,
 } from "../src/index.js";
-import { invokerFor } from "../src/invoker.js";
 import { wireFailureSchema } from "../src/wire-failure.js";
-import { makeMcpClient, serverLayer } from "./mcp-harness.js";
 import { RequiredCauseFailure } from "./required-cause-failure.js";
 
 const secret = "planted-cause-secret-8f173";
@@ -169,47 +165,6 @@ const surfaces = [
         );
 
         return yield* Effect.promise(() => response.text());
-      }),
-  },
-  {
-    name: "MCP toolkit",
-    response: (required: boolean, messages: unknown[]) =>
-      Effect.gen(function* mcpResponse() {
-        const projection = toToolkit([capability]);
-
-        const server = McpServer.toolkit(projection.toolkit).pipe(
-          Layer.provideMerge(projection.layer),
-          Layer.provide(serverLayer),
-          Layer.provideMerge(
-            Logger.layer([
-              Logger.make(({ message }) => {
-                messages.push(message);
-              }),
-            ])
-          )
-        );
-
-        const client = yield* makeMcpClient(server);
-
-        const response = yield* client["tools/call"]({
-          arguments: { required },
-          name: "privateFailure",
-        });
-
-        expect(response.isError).toBe(true);
-
-        return JSON.stringify(response);
-      }),
-  },
-  {
-    name: "code mode",
-    response: (required: boolean) =>
-      Effect.gen(function* codeModeResponse() {
-        const invoke = yield* invokerFor([capability]);
-        const response = yield* invoke("privateFailure", { required });
-        expect(response.ok).toBe(false);
-
-        return JSON.stringify(response);
       }),
   },
 ];

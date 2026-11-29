@@ -42,7 +42,7 @@ import { SecureRandom } from "effect/crypto";
 import * as z from "zod";
 
 import { failureSchemaOf } from "./contract.js";
-import type { AnyCapability, AnyContract } from "./contract.js";
+import type { AnyCapability, AnyContract, RequirementsOf } from "./contract.js";
 import { inputJsonSchemaOf } from "./input-json-schema.js";
 import {
   SKILLS_EXTENSION_ID,
@@ -50,7 +50,6 @@ import {
   fileContents,
 } from "./mcp-skills.js";
 import type { CompiledSkill, McpSkill, McpSkillInvalid } from "./mcp-skills.js";
-import type { RequirementsOf } from "./to-toolkit.js";
 import { wireFailureSchema } from "./wire-failure.js";
 
 export { McpSkillInvalid } from "./mcp-skills.js";

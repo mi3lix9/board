@@ -8,12 +8,8 @@ COPY packages/auth/package.json packages/auth/package.json
 COPY packages/board/package.json packages/board/package.json
 COPY packages/board-log-domain/package.json packages/board-log-domain/package.json
 COPY packages/capability/package.json packages/capability/package.json
-COPY packages/catalog/package.json packages/catalog/package.json
 COPY packages/client/package.json packages/client/package.json
-COPY packages/core/package.json packages/core/package.json
-COPY packages/database/package.json packages/database/package.json
-COPY packages/devtools/package.json packages/devtools/package.json
-COPY packages/flags/package.json packages/flags/package.json
+COPY packages/fence/package.json packages/fence/package.json
 COPY packages/sync/package.json packages/sync/package.json
 COPY packages/turbo-cache/package.json packages/turbo-cache/package.json
 RUN bun install --frozen-lockfile --ignore-scripts --production --filter @mighty-board/server
@@ -23,7 +19,6 @@ WORKDIR /app
 COPY --from=deps /app/node_modules node_modules
 COPY . .
 RUN cd packages/capability && bunx tsc -p tsconfig.build.json \
-  && cd ../database && bunx tsc -p tsconfig.build.json \
   && cd ../auth && bunx tsc -p tsconfig.build.json
 
 FROM oven/bun:1.4.4 AS web-deps
@@ -36,12 +31,8 @@ COPY packages/auth/package.json packages/auth/package.json
 COPY packages/board/package.json packages/board/package.json
 COPY packages/board-log-domain/package.json packages/board-log-domain/package.json
 COPY packages/capability/package.json packages/capability/package.json
-COPY packages/catalog/package.json packages/catalog/package.json
 COPY packages/client/package.json packages/client/package.json
-COPY packages/core/package.json packages/core/package.json
-COPY packages/database/package.json packages/database/package.json
-COPY packages/devtools/package.json packages/devtools/package.json
-COPY packages/flags/package.json packages/flags/package.json
+COPY packages/fence/package.json packages/fence/package.json
 COPY packages/sync/package.json packages/sync/package.json
 COPY packages/turbo-cache/package.json packages/turbo-cache/package.json
 COPY apps/web/package.json apps/web/package.json
@@ -65,7 +56,6 @@ COPY --from=build /app/packages/board packages/board
 COPY --from=build /app/packages/board-log-domain packages/board-log-domain
 COPY --from=build /app/skills/board skills/board
 COPY --from=build /app/packages/capability packages/capability
-COPY --from=build /app/packages/database packages/database
 COPY --from=build /app/packages/client packages/client
 COPY --from=build /app/packages/sync packages/sync
 COPY --from=web /app/apps/web/dist apps/web/dist

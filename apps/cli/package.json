@@ -21,8 +21,6 @@
     "@mighty-board/board": "workspace:*",
     "@mighty-board/capability": "workspace:*",
     "@mighty-board/client": "workspace:*",
-    "@mighty-board/core": "workspace:*",
-    "@mighty-board/devtools": "workspace:*",
     "effect": "4.1.4"
   },
   "devDependencies": {

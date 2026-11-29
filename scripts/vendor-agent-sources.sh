@@ -64,9 +64,9 @@ EOF
 pin() {
   node -p "require('${ROOT}/$1').dependencies['$2']"
 }
-EFFECT_VERSION="$(pin packages/core/package.json effect)"
-XSTATE_VERSION="$(pin packages/core/package.json xstate)"
-XSTATE_EFFECT_VERSION="$(pin packages/core/package.json @xstate/effect)"
+EFFECT_VERSION="$(pin packages/fence/package.json effect)"
+XSTATE_VERSION="$(pin packages/fence/package.json xstate)"
+XSTATE_EFFECT_VERSION="$(pin packages/fence/package.json @xstate/effect)"
 XSTATE_EFFECT_REF="@xstate/effect@${XSTATE_EFFECT_VERSION}"
 XSTATE_REF="xstate@${XSTATE_VERSION}"
 
@@ -78,13 +78,13 @@ ALCHEMY_VERSION="$(pin apps/infra/package.json alchemy)"
 BETTER_AUTH_VERSION="$(pin packages/auth/package.json better-auth)"
 
 clone_source Effect-TS effect https://github.com/Effect-TS/effect.git "effect@${EFFECT_VERSION}" \
-  "Effect v4 monorepo matching packages/core effect@${EFFECT_VERSION}."
+  "Effect v4 monorepo matching packages/fence effect@${EFFECT_VERSION}."
 clone_source kitlangton effect-solutions https://github.com/kitlangton/effect-solutions.git main \
   "Idiomatic Effect patterns guide (Kit Langton)."
 clone_source statelyai xstate https://github.com/statelyai/xstate.git "${XSTATE_REF}" \
-  "XState core matching packages/core xstate@${XSTATE_VERSION}; bridge must match @xstate/effect@${XSTATE_EFFECT_VERSION}."
+  "XState core matching packages/fence xstate@${XSTATE_VERSION}; bridge must match @xstate/effect@${XSTATE_EFFECT_VERSION}."
 
-SOURCE_XSTATE_VERSION="$(node -p "require('${PREFIX}/statelyai/xstate/packages/core/package.json').version")"
+SOURCE_XSTATE_VERSION="$(node -p "require('${PREFIX}/statelyai/xstate/packages/fence/package.json').version")"
 SOURCE_XSTATE_EFFECT_VERSION="$(node -p "require('${PREFIX}/statelyai/xstate/packages/xstate-effect/package.json').version")"
 if [[ "$SOURCE_XSTATE_VERSION" != "$XSTATE_VERSION" || "$SOURCE_XSTATE_EFFECT_VERSION" != "$XSTATE_EFFECT_VERSION" ]]; then
   echo "XState source versions do not match both pins; refresh ${XSTATE_REF}." >&2

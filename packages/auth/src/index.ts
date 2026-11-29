@@ -16,13 +16,6 @@ export { API_TOKEN_PREFIX, AUTH_BASE_PATH, Auth, BOARD_SCOPE } from "./auth.js";
 
 export type { BetterAuthInstance } from "./auth.js";
 
-export { CurrentPerson } from "./current-person.js";
-
-export {
-  CurrentPersonMiddleware,
-  CurrentPersonMiddlewareLayer,
-} from "./current-person-middleware.js";
-
 export { isAcceptableRedirect, isLoopbackHttpRedirect } from "./loopback.js";
 
 export { PROFILE_HEADER, PrincipalSchema, actorLabel } from "./principal.js";

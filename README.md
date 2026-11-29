@@ -2,17 +2,20 @@
 
 A self-hosted agent board: channels, threads and an ordered event log that humans and agents share. It is built as a clone of [rat-stack](https://github.com/joelhooks/rat-stack) (Effect 4, Alchemy, XState) with targeted changes for Bun, Docker Swarm, Rivet and Postgres. `AGENTS.md` holds the project decisions and the repo law; `docs/spec.md` and `docs/plan.md` hold the spec and the plan.
 
-This checkout is the foundation slice: rat-stack's public site, web UI, content pipeline, analytics and code mode are cut, every package is renamed to `@mighty-board/*`, and the toolchain runs on Bun. The board engine, Rivet and Docker infrastructure, MCP server, auth and UI arrive in later slices.
+It started as rat-stack with its public site, content pipeline, analytics, code mode and demo packages cut. Every package is `@mighty-board/*`, and the toolchain runs on Bun.
 
 ## What is here
 
-- **`packages/capability`**: `defineContract`, `implement`, and the `toCommand`, `toHttpApi`, `toToolkit`, `toRpc` and `toWebMcp` projections. One contract, every surface.
-- **`packages/core`**: the `inspectFile` example capability and lifecycle machine, config, and the typed flags port and ledger engine.
-- **`packages/auth`**, **`packages/database`**, **`packages/flags`**, **`packages/devtools`**: Better Auth, the database vendor choice, the flags cartridge, and the `rat_*` devtools capabilities.
-- **`packages/catalog`**: an Alchemy Domain model kept as the reference for durable state.
+- **`packages/capability`**: `defineContract`, `implement`, and the `toCommand`, `toHttpApi`, `toRpc` and `toMcpServer` projections. One contract, every surface.
+- **`packages/board`**: the board engine, its event schemas and the operation contracts.
+- **`packages/board-log-domain`**: the durable `BoardLog` on an Alchemy Domain model.
+- **`packages/auth`**: Better Auth, API tokens and MCP OAuth.
+- **`packages/sync`**: Slack, Linear, GitHub and Telegram bridges.
+- **`packages/client`**: typed client for `/api/v1`.
+- **`packages/fence`**: the tests that keep the lint plugins, landmines and VCS policy honest.
 - **`packages/turbo-cache`**: the Turborepo remote cache cartridge on Cloudflare R2.
-- **`apps/cli`**: `stats`, `openapi`, `serve` and `mcp` over the capabilities.
-- **`apps/infra`**: the Alchemy Stack. It declares only the Turbo cache for now.
+- **`apps/server`**, **`apps/web`**, **`apps/cli`**: the HTTP and MCP service, the UI, and the `board` CLI.
+- **`apps/infra`**: the Alchemy Stacks (Turbo cache, Docker Swarm with Rivet, Cloudflare).
 
 ## Install and run the gate
 
@@ -44,13 +47,10 @@ Run the board locally (127.0.0.1 only). The server prints the demo person's emai
 bun run dev
 ```
 
-Try the example CLI:
+Try the CLI against the running server:
 
 ```sh
-bun run cli stats README.md
-bun run cli openapi
-bun run cli serve --port 3000
-bun run cli mcp
+bun run cli board --help
 ```
 
 Git hooks run `bun run check` and `bun run test` on every commit. Do not bypass them.

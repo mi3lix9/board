@@ -8,4 +8,4 @@ Plan measurement before budget edits; a requested constant is a hypothesis until
 
 **Example:** `.github/workflows/ci.yml` uses `--concurrency=1` after sandbox contention; PRs #6 and #8 show budget changes alone were insufficient.
 
-**Held by:** `rat-stack-mode`, Non-negotiables; `add-a-store`, step 4; review for measurements; planned: `explore-limits`.
+**Held by:** `rat-stack-mode`, Non-negotiables; review for measurements; planned: `explore-limits`.

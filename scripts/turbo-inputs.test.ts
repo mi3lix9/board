@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { fenceMessage } from "../packages/core/test/fixtures/fence-message.ts";
+import { fenceMessage } from "../packages/fence/test/fixtures/fence-message.ts";
 import {
   execFileSync,
   mkdtempSync,
@@ -970,9 +970,9 @@ await test("temporary readers still require their declared repository source roo
   context.after(() => {
     rmSync(root, { recursive: true, force: true });
   });
-  const source = "packages/core/test/no-comments-rule.test.ts";
+  const source = "packages/fence/test/no-comments-rule.test.ts";
   const plugin = "scripts/oxlint-plugin-no-comments.ts";
-  mkdirSync(path.join(root, "packages/core/test"), { recursive: true });
+  mkdirSync(path.join(root, "packages/fence/test"), { recursive: true });
   mkdirSync(path.join(root, "scripts"));
   writeFileSync(
     path.join(root, source),
@@ -981,7 +981,7 @@ await test("temporary readers still require their declared repository source roo
   writeFileSync(path.join(root, plugin), "export const value = 1;");
   writeFileSync(
     path.join(root, "packages/probe/test/main.test.ts"),
-    'import "../../core/test/no-comments-rule.test.js";'
+    'import "../../fence/test/no-comments-rule.test.js";'
   );
 
   const included = {

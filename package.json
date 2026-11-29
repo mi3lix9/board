@@ -14,7 +14,7 @@
     "alchemy": "bun run --cwd apps/infra alchemy",
     "build": "turbo run build",
     "check": "bun run lockfile:check && varlock load && turbo run typecheck typecheck-scripts test:turbo-summary check:turbo-inputs check:landmines --summarize && ultracite check && oxfmt --check .",
-    "check:landmines": "bun packages/core/scripts/check-landmines.ts",
+    "check:landmines": "bun packages/fence/scripts/check-landmines.ts",
     "check:turbo-inputs": "node --test scripts/turbo-inputs.test.ts && node scripts/turbo-inputs.ts",
     "cli": "turbo run build --filter=@mighty-board/cli && bun apps/cli/dist/cli.js",
     "env:check": "varlock load",
@@ -41,7 +41,7 @@
     "typecheck:tsc-scripts": "tsc --noEmit -p tsconfig.json",
     "typecheck:fast": "turbo run typecheck:fast typecheck:fast-scripts",
     "typecheck:fast-scripts": "tsrs --noEmit -p tsconfig.json",
-    "typecheck:parity": "bun run --cwd packages/core typecheck:parity",
+    "typecheck:parity": "bun run --cwd packages/fence typecheck:parity",
     "typecheck-scripts": "effect-tsrs diagnostics --project tsconfig.json --strict --type-check",
     "vendor:agent-sources": "./scripts/vendor-agent-sources.sh",
     "dev": "turbo run build --filter=@mighty-board/server... --filter=@mighty-board/web && MIGHTY_BOARD_DEV=1 bun apps/server/src/main.ts"

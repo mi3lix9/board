@@ -46,7 +46,7 @@ For each dependency family that is behind:
 4. Let `bun install` generate the lockfile; never edit it by hand. Before gating, prove freshness with `bun install --frozen-lockfile --ignore-scripts --dry-run`, then `pnpm peers check`; compare warnings with `origin/main`. After any dependency change, run `bun install --frozen-lockfile` before each gate. Keep `verifyDepsBeforeRun: error`: pnpm otherwise auto-installs during scripts. Even `--force` can skip broken YAML through the optimistic cache; `lockfile:check` disables that cache and never repairs the lock.
 5. Refresh the source mirrors with `./scripts/vendor-agent-sources.sh --refresh` and update the Ref column in `.agent_sources/README.md`. Agents read the mirrors as truth, so a stale mirror teaches old APIs.
 6. Read what changed upstream: `git -C .agent_sources/github.com/<owner>/<repo> log --oneline <old-tag>..<new-tag>` when the old tag is fetchable, or the package's CHANGELOG. Grep our code for every API those commits touch.
-7. Update the version text in `AGENTS.md` and `README.md`. `packages/core/test/docs-pins.test.ts` fails until they match the manifests.
+7. Update the version text in `AGENTS.md` and `README.md`. `packages/fence/test/docs-pins.test.ts` fails until they match the manifests.
 8. Run `bunx turbo run check test build --force` and check its exit code.
 
 Commit each dependency family separately, so a regression can be traced to one library.
@@ -67,7 +67,7 @@ Look for technical debt and patterns that should not spread:
 
 For each one:
 
-1. Write the lint rule or test that fails on it first. Put a real-`oxlint` fixture test beside the other rule tests in `packages/core/test/`. Break the rule once to watch the test fail.
+1. Write the lint rule or test that fails on it first. Put a real-`oxlint` fixture test beside the other rule tests in `packages/fence/test/`. Break the rule once to watch the test fail.
 2. Then fix every existing instance, so the rule starts at zero findings.
 3. If some findings have to stay for now, record them as a baseline. Prefer shrinking it; growth is allowed with a one-line reason in the PR.
 4. Delete code that nothing uses. Git keeps it.

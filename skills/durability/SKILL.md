@@ -63,11 +63,7 @@ For ordinary pure functions, use [uncomplect](/skills/uncomplect). For finite mo
    - Principle: `principles/scope-waiters-to-the-request.md`
    - Example: `rat-stack-patterns/shared-waiters`
    - Fence: `packages/core/test/patterns-rule.test.ts`
-6. **Climb a flag with a ledger**
-   - Principle: `principles/climb-flags-with-a-ledger.md`
-   - Example: `packages/flags`, `packages/core/src/flag-change.ts`
-   - Fence: `packages/flags/test/writes.model.test.ts`, `packages/flags/test/lifecycle.model.test.ts`
-7. **Fail open on liveness, closed on harm**
+6. **Fail open on liveness, closed on harm**
    - Principle: `principles/fail-open-on-liveness.md`
    - Example: `packages/deploy/src/plan.ts`, `packages/core/src/intake-erase.ts`
    - Fence: `packages/deploy/test/plan.test.ts`, `packages/core/test/intake-sweep.model.test.ts`

@@ -46,32 +46,26 @@ const parameterizedReadBoundaries = new Map(
     "apps/server/src/static-files.ts": unbounded(
       "The static file server reads from the configured web build directory"
     ),
-    "packages/core/src/file-inspector.ts": unbounded(
-      "The file-inspection port accepts a caller-selected path"
-    ),
-    "packages/core/test/fence-messages.test.ts": hashed(
+    "packages/fence/test/fence-messages.test.ts": hashed(
       "oxlint.config.ts",
       "scripts/**/*.{ts,js,mjs,cjs}",
       "tools/oxlint/**/*.ts"
     ),
-    "packages/core/test/docs-pins.test.ts": hashed(
+    "packages/fence/test/docs-pins.test.ts": hashed(
       "AGENTS.md",
       "README.md",
       "package.json",
       "apps/*/package.json",
       "packages/*/package.json"
     ),
-    "packages/core/test/lockfile-guard.test.ts": [
+    "packages/fence/test/lockfile-guard.test.ts": [
       ...hashed("package.json"),
       ...temporary(),
     ],
-    "packages/core/test/no-comments-rule.test.ts": [
+    "packages/fence/test/no-comments-rule.test.ts": [
       ...hashed("scripts/oxlint-plugin-no-comments.ts"),
       ...temporary(),
     ],
-    "packages/database/test/local-layers.ts": hashed(
-      "packages/database/migrations/**"
-    ),
   })
 );
 
