@@ -213,9 +213,11 @@ describe("HTTP API", () => {
             left.localeCompare(right)
           )
         ).toEqual(
-          boardContracts
-            .map((contract) => `/api/v1/${contract.name}`)
-            .toSorted((left, right) => left.localeCompare(right))
+          [
+            ...boardContracts.map((contract) => `/api/v1/${contract.name}`),
+            "/api/v1/attachments",
+            "/api/v1/attachments/{id}",
+          ].toSorted((left, right) => left.localeCompare(right))
         );
       })
     );

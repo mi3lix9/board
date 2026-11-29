@@ -122,6 +122,10 @@ const onMessagePosted = (state: BoardState, event: Of<"message.posted">) => {
     return;
   }
 
+  for (const id of event.attachments) {
+    state.attachments.get(id)?.carriers.push(event.message);
+  }
+
   const channel = ensureChannel(state, event.channel, event.seq);
   state.messages.set(event.message, {
     attachments: event.attachments,
@@ -279,6 +283,25 @@ const onWebhookCreated = (state: BoardState, event: Of<"webhook.created">) => {
     id: event.webhook,
     secret: event.secret,
     url: event.url,
+  });
+};
+
+const onAttachmentUploaded = (
+  state: BoardState,
+  event: Of<"attachment.uploaded">
+) => {
+  if (state.attachments.has(event.attachment)) {
+    return;
+  }
+
+  state.attachments.set(event.attachment, {
+    by: event.by,
+    carriers: [],
+    id: event.attachment,
+    mediaType: event.mediaType,
+    name: event.name,
+    size: event.size,
+    uploadedAt: event.at,
   });
 };
 
@@ -584,6 +607,9 @@ const stepFor = Match.type<BoardEvent>().pipe(
     },
     "task.unblocked": (unblocked) => (target: BoardState) => {
       onTaskUnblocked(target, unblocked);
+    },
+    "attachment.uploaded": (uploaded) => (target: BoardState) => {
+      onAttachmentUploaded(target, uploaded);
     },
     "webhook.created": (created) => (target: BoardState) => {
       onWebhookCreated(target, created);

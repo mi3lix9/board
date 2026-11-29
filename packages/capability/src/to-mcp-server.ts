@@ -28,6 +28,7 @@ import type {
 import {
   Context,
   Data,
+  Duration,
   Effect,
   Exit,
   Fiber,
@@ -149,6 +150,8 @@ export interface McpServerOptions<
   readonly skills?: readonly McpSkill[];
   readonly resources?: McpResources<ResourceRequirements>;
   readonly sessionIdGenerator?: () => string;
+  readonly sessionIdleTimeout?: Duration.Input;
+  readonly maxSessions?: number;
 }
 
 export interface McpServerHandle {
@@ -330,7 +333,13 @@ interface Session {
   readonly server: Server;
   readonly transport: WebStandardStreamableHTTPServerTransport;
   readonly dispose: () => Promise<void>;
+  readonly touch: () => void;
+  readonly stopWatching: () => void;
 }
+
+export const DEFAULT_SESSION_IDLE_TIMEOUT = Duration.minutes(30);
+
+export const DEFAULT_MAX_SESSIONS = 1000;
 
 const isJsonObject = Schema.is(Schema.Record(Schema.String, Schema.Unknown));
 
@@ -447,6 +456,14 @@ const createHandle = <Provided, ResourceRequirements>(
     options.sessionIdGenerator ?? (() => SecureRandom.uuidV4Unsafe());
 
   const sessions = new Map<string, Session>();
+
+  const idleMillis = Duration.toMillis(
+    Duration.fromInputUnsafe(
+      options.sessionIdleTimeout ?? DEFAULT_SESSION_IDLE_TIMEOUT
+    )
+  );
+
+  const maxSessions = options.maxSessions ?? DEFAULT_MAX_SESSIONS;
 
   const makeSession = (fallback: Context.Context<never>) => {
     const fibers = new Map<string, Fiber.Fiber<unknown, unknown>>();
@@ -773,19 +790,43 @@ const createHandle = <Provided, ResourceRequirements>(
     if (existingId !== null) {
       const session = sessions.get(existingId);
 
-      return session === undefined
-        ? jsonRpcError(404, -32_001, "Session not found")
-        : await session.transport.handleRequest(request, { authInfo });
+      if (session === undefined) {
+        return jsonRpcError(404, -32_001, "Session not found");
+      }
+
+      session.touch();
+
+      try {
+        return await session.transport.handleRequest(request, { authInfo });
+      } finally {
+        session.touch();
+      }
     }
 
     if (request.method !== "POST") {
       return jsonRpcError(400, -32_000, "Mcp-Session-Id header is required");
     }
 
+    if (sessions.size >= maxSessions) {
+      return Response.json(
+        {
+          error: {
+            code: -32_002,
+            message: `The server holds ${String(maxSessions)} MCP sessions, its limit. Fix: close idle sessions with HTTP DELETE, wait for them to expire, or raise \`MCP_MAX_SESSIONS\`.`,
+          },
+          id: null,
+          jsonrpc: "2.0",
+        },
+        { headers: { "retry-after": "30" }, status: 503 }
+      );
+    }
+
     const { dispose, server } = makeSession(base);
 
     const closeSession = (id: string) => {
+      const session = sessions.get(id);
       sessions.delete(id);
+      session?.stopWatching();
 
       return dispose();
     };
@@ -795,7 +836,34 @@ const createHandle = <Provided, ResourceRequirements>(
         void closeSession(id);
       },
       onsessioninitialized: (id) => {
-        sessions.set(id, { dispose, server, transport });
+        const expire = Effect.sleep(Duration.millis(idleMillis)).pipe(
+          Effect.andThen(
+            Effect.promise(async () => {
+              if (sessions.get(id)?.transport !== transport) {
+                return;
+              }
+
+              await closeSession(id);
+              await settled(server.close());
+            })
+          )
+        );
+
+        let watcher = Effect.runFork(expire);
+
+        sessions.set(id, {
+          dispose,
+          server,
+          stopWatching: () => {
+            Effect.runFork(Fiber.interrupt(watcher));
+          },
+          touch: () => {
+            const previous = watcher;
+            watcher = Effect.runFork(expire);
+            Effect.runFork(Fiber.interrupt(previous));
+          },
+          transport,
+        });
       },
       sessionIdGenerator: sessionId,
     });
@@ -840,6 +908,7 @@ const createHandle = <Provided, ResourceRequirements>(
 
     await Promise.all(
       open.map(async (session) => {
+        session.stopWatching();
         await session.dispose();
         await settled(session.server.close());
       })

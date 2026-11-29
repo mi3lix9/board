@@ -80,7 +80,18 @@ export interface WebhookState {
   readonly url: string;
 }
 
+export interface AttachmentState {
+  readonly by: Actor;
+  readonly carriers: string[];
+  readonly id: string;
+  readonly mediaType: string;
+  readonly name: string;
+  readonly size: number;
+  readonly uploadedAt: number;
+}
+
 export interface BoardState {
+  readonly attachments: Map<string, AttachmentState>;
   readonly actors: Map<string, ActorState>;
   readonly channels: Map<string, ChannelState>;
   readonly cursors: Map<string, bigint>;
@@ -95,6 +106,7 @@ export interface BoardState {
 }
 
 export const emptyState = (): BoardState => ({
+  attachments: new Map(),
   actors: new Map(),
   channels: new Map(),
   cursors: new Map(),
@@ -118,6 +130,12 @@ const cloneMessage = (message: MessageState): MessageState => ({
 });
 
 export const cloneState = (state: BoardState): BoardState => ({
+  attachments: new Map(
+    [...state.attachments].map(([key, value]) => [
+      key,
+      { ...value, carriers: [...value.carriers] },
+    ])
+  ),
   actors: new Map(
     [...state.actors].map(([key, value]) => [
       key,

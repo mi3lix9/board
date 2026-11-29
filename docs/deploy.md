@@ -36,13 +36,13 @@ bun run deploy:docker --stage prod
 
 `deploy:docker` first runs `apps/infra/src/swarm-check.ts`, which fails with `<what>. <why>. Fix: docker swarm init` when the engine is not a swarm. `plan:docker` does not need a swarm.
 
-What it creates (14 resources in the offline plan with `ATTACHMENTS=local`):
+What it creates (15 resources in the offline plan with `ATTACHMENTS=local`):
 
 - Rivet control plane (`rivetdev/engine:3.0.0`), its overlay network, admin token, namespace and the `RivetData` volume.
 - A Rivet pool of one node that loads `BoardLogRivet` from `apps/infra/src/rivet-node.ts`, the board log Domain model.
 - Postgres 17 with the `PostgresData` volume, for Better Auth. `DATABASE_URL` is built from a generated password.
 - The gateway: the `apps/server/Dockerfile` image as a swarm service with `BOARD_LOG=rivet`, joined to the control plane's network, port `GATEWAY_PORT` (default 80) published.
-- An R2 bucket `Attachments` unless `ATTACHMENTS=local`.
+- An R2 bucket `Attachments` unless `ATTACHMENTS=local`; the gateway gets `R2_BUCKET`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` (export the last three, an R2 S3 API token, before deploying). With `ATTACHMENTS=local` an `AttachmentsData` volume is mounted at `/var/lib/mighty-board/attachments`.
 
 The Turbo remote cache stays in the base stack (`bun run infra:plan`).
 

@@ -29,6 +29,7 @@ export type {
   ThreadListInput,
   WaitInput,
   WebhookInput,
+  AttachmentInput,
   WebhookView,
 } from "./board.ts";
 
@@ -162,6 +163,7 @@ export {
 
 export type {
   ActorState,
+  AttachmentState,
   BoardState,
   ChannelState,
   ExternalRef,

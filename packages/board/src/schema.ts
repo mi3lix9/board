@@ -297,6 +297,21 @@ export const WebhookDeletedEvent = Schema.Struct({
   webhook: IdSchema,
 });
 
+export const ATTACHMENT_ID_PATTERN = /^[A-Za-z0-9_-]{22}$/u;
+
+export const AttachmentIdSchema = Schema.String.check(
+  Schema.isPattern(ATTACHMENT_ID_PATTERN)
+);
+
+export const AttachmentUploadedEvent = Schema.Struct({
+  ...base,
+  attachment: AttachmentIdSchema,
+  name: Schema.String,
+  size: Schema.Int,
+  type: Schema.Literal("attachment.uploaded"),
+  mediaType: Schema.String,
+});
+
 export const ConsumerAdvancedEvent = Schema.Struct({
   ...base,
   consumer: Schema.String,
@@ -342,6 +357,7 @@ export const BoardEventSchema = Schema.Union([
   WebhookCreatedEvent,
   WebhookDeletedEvent,
   ConsumerAdvancedEvent,
+  AttachmentUploadedEvent,
   InboundReceivedEvent,
 ]);
 

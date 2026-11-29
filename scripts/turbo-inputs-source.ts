@@ -40,6 +40,9 @@ const unbounded = (reason: string): readonly ReadBoundary[] => [
 const parameterizedReadBoundaries = new Map(
   Object.entries<readonly ReadBoundary[]>({
     "apps/server/src/board-skill.ts": hashed("skills/board/**"),
+    "apps/server/src/attachments/local-store.ts": unbounded(
+      "The local attachment store reads uploaded files from the configured attachments directory"
+    ),
     "apps/server/src/static-files.ts": unbounded(
       "The static file server reads from the configured web build directory"
     ),

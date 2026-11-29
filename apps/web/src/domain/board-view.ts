@@ -736,6 +736,7 @@ const step = (view: BoardView) =>
       "task.renewed": (event) => onTaskRenewed(view, event),
       "task.reopened": (event) => onTaskReopened(view, event),
       "task.unblocked": (event) => onTaskUnblocked(view, event),
+      "attachment.uploaded": () => view,
       "inbound.received": () => view,
       "webhook.created": () => view,
       "webhook.deleted": () => view,
