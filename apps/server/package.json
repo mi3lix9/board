@@ -15,9 +15,12 @@
   },
   "dependencies": {
     "@effect/platform-bun": "4.1.4",
+    "@effect/sql-pg": "4.1.4",
+    "@effect/sql-sqlite-bun": "4.1.4",
     "@mighty-board/auth": "workspace:*",
     "@mighty-board/board": "workspace:*",
     "@mighty-board/board-log-domain": "workspace:*",
+    "@mighty-board/board-log-sql": "workspace:*",
     "@mighty-board/capability": "workspace:*",
     "@mighty-board/sync": "workspace:*",
     "effect": "4.1.4"
@@ -26,6 +29,7 @@
     "@effect/vitest": "4.1.4",
     "@mighty-board/client": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.2",
+    "@types/bun": "1.4.4",
     "@types/node": "24.19.2",
     "typescript": "7.0.2",
     "vitest": "5.1.0",

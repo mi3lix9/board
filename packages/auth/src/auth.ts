@@ -1,10 +1,10 @@
+import { Database } from "bun:sqlite";
+
 import { apiKey } from "@better-auth/api-key";
 import { oauthProvider } from "@better-auth/oauth-provider";
-import { betterAuth } from "better-auth";
+import { betterAuth, getCurrentAdapter } from "better-auth";
 import type { BetterAuthOptions } from "better-auth";
-import { memoryAdapter } from "better-auth/adapters/memory";
 import { APIError } from "better-auth/api";
-import { getAuthTables } from "better-auth/db";
 import { getMigrations } from "better-auth/db/migration";
 import { Context, Effect, Layer, Option, Redacted } from "effect";
 import { Pool } from "pg";
@@ -12,6 +12,8 @@ import { Pool } from "pg";
 import { AuthConfig } from "./auth-config.js";
 import type { AuthSettings } from "./auth-config.js";
 import { AuthStartupError } from "./auth-startup-error.js";
+import { ensureSqliteDirectory } from "./database-target.js";
+import type { DatabaseTarget } from "./database-target.js";
 import { decideSignup } from "./signup.js";
 import type { Candidate } from "./signup.js";
 
@@ -40,15 +42,36 @@ const migrationFailed = (cause: unknown) =>
     message: `Auth database migration failed: ${String(cause)}. The database must be reachable and writable. Fix: check \`DATABASE_URL\` and run \`bun run env:check\`.`,
   });
 
-const makeDatabase = (settings: AuthSettings) =>
-  Option.match(settings.databaseUrl, {
-    onNone: () => Effect.succeed({ database: undefined }),
-    onSome: (url) =>
-      Effect.acquireRelease(
-        Effect.sync(() => new Pool({ connectionString: Redacted.value(url) })),
+const SQLITE_BUSY_TIMEOUT_MS = 5000;
+
+const openSqlite = (filename: string) => {
+  const database = new Database(filename);
+
+  database.run(`PRAGMA busy_timeout = ${String(SQLITE_BUSY_TIMEOUT_MS)}`);
+  database.run("PRAGMA journal_mode = WAL");
+
+  return database;
+};
+
+const makeDatabase = (target: DatabaseTarget) =>
+  target.kind === "postgres"
+    ? Effect.acquireRelease(
+        Effect.sync(
+          () => new Pool({ connectionString: Redacted.value(target.url) })
+        ),
         (pool) => Effect.promise(() => pool.end())
-      ).pipe(Effect.map((pool) => ({ database: pool }))),
-  });
+      )
+    : ensureSqliteDirectory(target.filename).pipe(
+        Effect.flatMap(() =>
+          Effect.acquireRelease(
+            Effect.sync(() => openSqlite(target.filename)),
+            (database) =>
+              Effect.sync(() => {
+                database.close();
+              })
+          )
+        )
+      );
 
 export interface PersonHooks {
   readonly admit: (candidate: Candidate) => Promise<string | undefined>;
@@ -124,28 +147,11 @@ const makeOptions = (settings: AuthSettings, hooks: PersonHooks) =>
     }),
   }) satisfies BetterAuthOptions;
 
-const memoryDatabase = (options: BetterAuthOptions) =>
-  memoryAdapter(
-    Object.fromEntries(
-      Object.values(getAuthTables(options)).map((table) => [
-        table.modelName,
-        [],
-      ])
-    )
-  );
-
 const makeInstance = (
   settings: AuthSettings,
-  database: Pool | ReturnType<typeof memoryAdapter> | undefined,
+  database: Pool | Database,
   hooks: PersonHooks
-) => {
-  const options = makeOptions(settings, hooks);
-
-  return betterAuth({
-    ...options,
-    database: database ?? memoryDatabase(options),
-  });
-};
+) => betterAuth({ ...makeOptions(settings, hooks), database });
 
 export type BetterAuthInstance = ReturnType<typeof makeInstance>;
 
@@ -163,48 +169,45 @@ export class Auth extends Context.Service<
     Auth,
     Effect.gen(function* buildAuth() {
       const settings = yield* AuthConfig;
-      const { database } = yield* makeDatabase(settings);
+      const database = yield* makeDatabase(settings.database);
       const refreshers = new Set<Effect.Effect<void>>();
       const services = yield* Effect.context();
       const runPromise = Effect.runPromiseWith(services);
 
-      const countPeople = Effect.promise(
+      // @effect-diagnostics-next-line asyncFunction:off -- the count must run inside Better Auth's transaction context, which a fiber would lose.
+      const countPeople = async () => {
         // oxlint-disable-next-line no-use-before-define -- the hooks only run after the instance below exists.
-        () => instance.$context
-      ).pipe(
-        Effect.flatMap((context) =>
-          Effect.promise(() => context.adapter.count({ model: "user" }))
-        )
-      );
+        const context = await instance.$context;
+        const adapter = await getCurrentAdapter(context.adapter);
+
+        return await adapter.count({ model: "user" });
+      };
 
       const instance = makeInstance(settings, database, {
-        admit: (candidate) =>
-          runPromise(
-            countPeople.pipe(
-              Effect.map((people) =>
-                decideSignup(settings.signup, candidate, people)
-              ),
-              Effect.map((decision) =>
-                decision.allowed ? undefined : decision.reason
-              )
-            )
-          ),
+        // @effect-diagnostics-next-line asyncFunction:off -- Better Auth's databaseHooks are Promise-returning callbacks.
+        admit: async (candidate) => {
+          const decision = decideSignup(
+            settings.signup,
+            candidate,
+            await countPeople()
+          );
+
+          return decision.allowed ? undefined : decision.reason;
+        },
         created: () =>
           runPromise(
             Effect.forEach(refreshers, (refresh) => refresh, { discard: true })
           ),
       });
 
-      if (Option.isSome(settings.databaseUrl)) {
-        yield* Effect.tryPromise({
-          catch: migrationFailed,
-          try: () => getMigrations(instance.options),
-        }).pipe(
-          Effect.flatMap(({ runMigrations }) =>
-            Effect.tryPromise({ catch: migrationFailed, try: runMigrations })
-          )
-        );
-      }
+      yield* Effect.tryPromise({
+        catch: migrationFailed,
+        try: () => getMigrations(instance.options),
+      }).pipe(
+        Effect.flatMap(({ runMigrations }) =>
+          Effect.tryPromise({ catch: migrationFailed, try: runMigrations })
+        )
+      );
 
       const onPersonCreated = (refresh: Effect.Effect<void>) =>
         Effect.sync(() => {

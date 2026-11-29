@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 
 import { describe, expect, it } from "@effect/vitest";
 import { signupPolicyOf } from "@mighty-board/auth";
-import { Board, BoardLog, permits } from "@mighty-board/board";
+import { Board, permits } from "@mighty-board/board";
 import { Author } from "@mighty-board/sync/author";
 import { InboundEvent } from "@mighty-board/sync/inbound-event";
 import { makeSlack } from "@mighty-board/sync/slack";
@@ -33,7 +33,14 @@ import {
 import { noIntegrations } from "../src/integrations/settings.ts";
 import type { IntegrationSettings } from "../src/integrations/settings.ts";
 import { Sync } from "../src/integrations/sync.ts";
-import { PUBLIC_URL, TestApp, bodyOf, call, verifyEmail } from "./harness.ts";
+import {
+  PUBLIC_URL,
+  TestApp,
+  bodyOf,
+  call,
+  sqlLog,
+  verifyEmail,
+} from "./harness.ts";
 import { fakePlatform } from "./platform.ts";
 
 const hmac = (secret: string, data: string) =>
@@ -299,7 +306,7 @@ describe("integrations under the restricted policy", () => {
 });
 
 const ungranted = Board.layer({ policy: { grants: [], owners: ["ada"] } }).pipe(
-  Layer.provide(BoardLog.memory),
+  Layer.provide(sqlLog()),
   Layer.provideMerge(cryptoLayer)
 );
 

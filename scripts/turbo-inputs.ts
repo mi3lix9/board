@@ -429,7 +429,7 @@ const moduleResolver = (root: string) => {
     if (/^[a-z]+:/iu.test(specifier)) {
       return {
         files: [],
-        unresolved: !["node:", "cloudflare:"].some((prefix) =>
+        unresolved: !["node:", "bun:", "cloudflare:"].some((prefix) =>
           specifier.startsWith(prefix)
         ),
         configs: [],

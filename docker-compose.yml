@@ -24,7 +24,6 @@ services:
         condition: service_healthy
     environment:
       AUTH_SECRET: "${AUTH_SECRET:?Set AUTH_SECRET to 32 or more random characters, for example export AUTH_SECRET=$(openssl rand -hex 32)}"
-      BOARD_LOG: domain
       DATABASE_URL: postgres://mighty_board:${POSTGRES_PASSWORD:-mighty_board_local}@postgres:5432/mighty_board
       PORT: "4100"
       PUBLIC_URL: ${PUBLIC_URL:-http://127.0.0.1:4100}

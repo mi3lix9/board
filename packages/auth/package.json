@@ -30,6 +30,7 @@
     "@better-auth/oauth-provider": "1.7.23",
     "@better-fetch/fetch": "1.3.3",
     "@mighty-board/capability": "workspace:*",
+    "@types/bun": "1.4.4",
     "better-auth": "1.7.23",
     "better-call": "1.4.5",
     "effect": "4.1.4",

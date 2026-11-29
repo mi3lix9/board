@@ -8,6 +8,15 @@ export { AuthConfig, normalizePublicUrl } from "./auth-config.js";
 
 export type { AuthSettings } from "./auth-config.js";
 
+export {
+  DEFAULT_DATABASE_URL,
+  ensureSqliteDirectory,
+  parseDatabaseUrl,
+  sqliteTarget,
+} from "./database-target.js";
+
+export type { DatabaseTarget } from "./database-target.js";
+
 export { authLive, authLiveWith } from "./auth-live.js";
 
 export { AuthRoutes } from "./auth-routes.js";

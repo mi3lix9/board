@@ -70,9 +70,12 @@
       "version": "0.1.0",
       "dependencies": {
         "@effect/platform-bun": "4.1.4",
+        "@effect/sql-pg": "4.1.4",
+        "@effect/sql-sqlite-bun": "4.1.4",
         "@mighty-board/auth": "workspace:*",
         "@mighty-board/board": "workspace:*",
         "@mighty-board/board-log-domain": "workspace:*",
+        "@mighty-board/board-log-sql": "workspace:*",
         "@mighty-board/capability": "workspace:*",
         "@mighty-board/sync": "workspace:*",
         "effect": "4.1.4",
@@ -81,6 +84,7 @@
         "@effect/vitest": "4.1.4",
         "@mighty-board/client": "workspace:*",
         "@modelcontextprotocol/sdk": "1.32.2",
+        "@types/bun": "1.4.4",
         "@types/node": "24.19.2",
         "typescript": "7.0.2",
         "vitest": "5.1.0",
@@ -119,6 +123,7 @@
         "@better-auth/oauth-provider": "1.7.23",
         "@better-fetch/fetch": "1.3.3",
         "@mighty-board/capability": "workspace:*",
+        "@types/bun": "1.4.4",
         "better-auth": "1.7.23",
         "better-call": "1.4.5",
         "effect": "4.1.4",
@@ -159,6 +164,23 @@
         "effect": "4.1.4",
       },
       "devDependencies": {
+        "@effect/vitest": "4.1.4",
+        "@types/node": "24.19.2",
+        "typescript": "7.0.2",
+        "vitest": "5.1.0",
+      },
+    },
+    "packages/board-log-sql": {
+      "name": "@mighty-board/board-log-sql",
+      "version": "0.1.0",
+      "dependencies": {
+        "@mighty-board/board": "workspace:*",
+        "effect": "4.1.4",
+      },
+      "devDependencies": {
+        "@effect/platform-bun": "4.1.4",
+        "@effect/sql-pg": "4.1.4",
+        "@effect/sql-sqlite-bun": "4.1.4",
         "@effect/vitest": "4.1.4",
         "@types/node": "24.19.2",
         "typescript": "7.0.2",
@@ -419,6 +441,10 @@
 
     "@effect/sql-d1": ["@effect/sql-d1@4.1.7", "", { "dependencies": { "@cloudflare/workers-types": "^5.20261121.1" }, "peerDependencies": { "effect": "^4.1.7" } }, "sha512-qv+D3+xktP+7vVlUKnNiX5NQhyu0nPtyHgtl/C0xMPrdWodiOZUCtCa6ciY0bjLSTPF1ZUjJLRaGOXxGH0h4Tw=="],
 
+    "@effect/sql-pg": ["@effect/sql-pg@4.1.4", "", { "peerDependencies": { "effect": "^4.1.4" } }, "sha512-DHsmpIfJeCYiJVk3JwMQFAWaQAmKV/elUbBCjHFP7qeZtJ8dViUV/y/AHdUaZ+OmMwtr8J7ZXA7AlsKZ9hPiQA=="],
+
+    "@effect/sql-sqlite-bun": ["@effect/sql-sqlite-bun@4.1.4", "", { "peerDependencies": { "effect": "^4.1.4" } }, "sha512-z7wu/98/Hh0ArV7VaYPZ4uPX/2TpLX0vdO36zn1Z7l616xVJAv7Vd9vkDothKS+9LgJN1x8wmEZsswAacKyGxA=="],
+
     "@effect/tsgo": ["@effect/tsgo@0.69.0", "", { "optionalDependencies": { "@effect/tsgo-darwin-arm64": "0.69.0", "@effect/tsgo-darwin-x64": "0.69.0", "@effect/tsgo-linux-arm": "0.69.0", "@effect/tsgo-linux-arm64": "0.69.0", "@effect/tsgo-linux-x64": "0.69.0", "@effect/tsgo-win32-arm64": "0.69.0", "@effect/tsgo-win32-x64": "0.69.0" }, "bin": { "effect-tsgo": "dist/effect-tsgo.cjs" } }, "sha512-ypgO19woAyrfAG0LzU2QwQnprMpV2G30nEo9ffd4Bc0ow0vXupcx0mcSLG1EfvmRGl0jhiQ3yAbsCuJhqwnRhg=="],
 
     "@effect/tsgo-darwin-arm64": ["@effect/tsgo-darwin-arm64@0.69.0", "", { "os": "darwin", "cpu": "arm64" }, "sha512-XSkC5Ot7906NmN3tW0uQb+58DV7oVgyX7A20w3Zu7Y26kTve/YibhiDn8ZxhNRH/SiBouyA6IKR6THWjRs1cow=="],
@@ -528,6 +554,8 @@
     "@mighty-board/board": ["@mighty-board/board@workspace:packages/board"],
 
     "@mighty-board/board-log-domain": ["@mighty-board/board-log-domain@workspace:packages/board-log-domain"],
+
+    "@mighty-board/board-log-sql": ["@mighty-board/board-log-sql@workspace:packages/board-log-sql"],
 
     "@mighty-board/capability": ["@mighty-board/capability@workspace:packages/capability"],
 
@@ -843,6 +871,8 @@
 
     "@tybys/wasm-util": ["@tybys/wasm-util@0.10.5", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-dOGOPxlaNV+G046mZzN+9C0dAcQZeSKcXiVaM0TYy/LM4ttTmgSBDxYfovcYI8Em3+eAbiAYpvWLOv8+ZVRJKA=="],
 
+    "@types/bun": ["@types/bun@1.4.4", "", { "dependencies": { "bun-types": "1.4.4" } }, "sha512-9wkRDXUXK124pEnAutE6n/l18j+i9GC5IAHK8TmX/2nlySETmky0OU6yL5U8pW1AoKh++AN9auDCr647BfurjQ=="],
+
     "@types/chai": ["@types/chai@5.2.3", "", { "dependencies": { "@types/deep-eql": "*", "assertion-error": "^2.0.1" } }, "sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA=="],
 
     "@types/deep-eql": ["@types/deep-eql@4.0.2", "", {}, "sha512-c9h9dVVMigMPc4bwTvC5dxqtqJZwQPePsWjPlpSOnojbor6pGqdk541lfA7AqFQr5pB1BRdq0juY9db81BwyFw=="],
@@ -976,6 +1006,8 @@
     "buffer": ["buffer@6.0.3", "", { "dependencies": { "base64-js": "^1.3.1", "ieee754": "^1.2.1" } }, "sha512-FTiCpNxtwiZZHEZbcbTIcZjERVICn9yq/pDFkTl95/AxzD1naBctN7YO68riM/gLSDY7sdrMby8hofADYuuqOA=="],
 
     "buffer-equal-constant-time": ["buffer-equal-constant-time@1.0.1", "", {}, "sha512-zRpUiDwd/xk6ADqPMATG8vc9VPrkck7T07OIx0gnjmJAnHnTVXNQG3vfvWNuiZIkwu9KrKdA1iJKfsfTVxE6NA=="],
+
+    "bun-types": ["bun-types@1.4.4", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-yjrJh5oGX7mMPKGd19YXyIjmEuj4G4zNC30bs7PM9Az7NQ3ndF3j6hbeRdvJTRQEhJ/FYQwW0a2moweEi2hMxQ=="],
 
     "bytes": ["bytes@3.1.2", "", {}, "sha512-/Nf7TyzTx6S3yRJObOAV7956r8cr2+Oj8AC5dt8wSP3BQAoeX58NoHyCU8P8zGkNXStjTSi6fzO6F0pBdcYbEg=="],
 

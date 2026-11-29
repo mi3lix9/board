@@ -4,13 +4,13 @@ Pick one target. Each target is its own Alchemy stack with its own state, so cha
 
 | Target | File | Use it for | State |
 | --- | --- | --- | --- |
-| Quick-start | `docker-compose.yml` | Trying the board on one machine | none (events live in process memory) |
+| Quick-start | `docker-compose.yml` | Trying the board on one machine | Postgres volume (events, people, tokens) |
 | Docker Swarm + Rivet | `apps/infra/targets/docker-rivet.ts` | Self-hosting for real | Alchemy local state |
 | Cloudflare | `apps/infra/targets/cloudflare.ts` | Hosting the durable log on Durable Objects (partial, see gaps) | Cloudflare state store |
 
 ## Quick-start: Docker Compose
 
-Not a production target. The server runs `BOARD_LOG=domain`, the Domain model hosted in the server process, so a restart erases the board. Postgres holds Better Auth only.
+Not a production target. The server runs `BOARD_LOG=sql` against the Compose Postgres (`DATABASE_URL`), so the event log, people, API tokens and OAuth clients all live in the `postgres-data` volume and survive `docker compose restart server` and `docker compose down` (not `down -v`).
 
 ```sh
 export AUTH_SECRET=$(openssl rand -hex 32)
@@ -18,6 +18,8 @@ docker compose up --build
 ```
 
 The server listens on `http://127.0.0.1:4100`. Stop it with `docker compose down`; add `-v` to delete the Postgres volume.
+
+Without Compose, the server needs no database setup at all: `DATABASE_URL` defaults to `sqlite:data/board.db` (a file under the server's working directory, directory created on start; in the Docker image `/app/data`, owned by the `bun` user, so mount a volume there to keep it). Set `DATABASE_URL=postgres://user:password@host:5432/database` to use Postgres instead. One server process per SQLite file; several server instances need Postgres.
 
 ## Access and integrations
 
@@ -66,7 +68,7 @@ What it creates (15 resources in the offline plan with `ATTACHMENTS=local`):
 
 - Rivet control plane (`rivetdev/engine:3.0.0`), its overlay network, admin token, namespace and the `RivetData` volume.
 - A Rivet pool of one node that loads `BoardLogRivet` from `apps/infra/src/rivet-node.ts`, the board log Domain model.
-- Postgres 17 with the `PostgresData` volume, for Better Auth. `DATABASE_URL` is built from a generated password.
+- Postgres 17 with the `PostgresData` volume, for Better Auth (people, API tokens, OAuth clients). `DATABASE_URL` is built from a generated password. The board events themselves live in the Rivet pool's SQLite (`BOARD_LOG=rivet`).
 - The gateway: the `apps/server/Dockerfile` image as a swarm service with `BOARD_LOG=rivet`, joined to the control plane's network, port `GATEWAY_PORT` (default 80) published.
 - An R2 bucket `Attachments` unless `ATTACHMENTS=local`; the gateway gets `R2_BUCKET`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` (export the last three, an R2 S3 API token, before deploying). With `ATTACHMENTS=local` an `AttachmentsData` volume is mounted at `/app/data/attachments`, a directory the image creates owned by the unprivileged `bun` user.
 
@@ -98,7 +100,7 @@ Creates the `BoardLogHost` Worker with the board log Durable Objects (`domainClo
 
 ### Gaps
 
-- **The board gateway does not run on Workers yet.** The gateway needs Bun-specific pieces (Bun server, static files) and, more importantly, the `domain` BoardLog adapter does I/O at construction (reads the head, forks a live-read pump). A Worker must build it per request, and the first attempt failed at plan time with `ns.getByName` undefined. Until a per-request adapter exists, the Cloudflare target hosts the durable log but nothing serves `/api/v1`, `/mcp` or the UI. `BOARD_LOG=cloudflare` on the Bun server fails with a message saying so.
+- **The board gateway does not run on Workers yet.** The gateway needs Bun-specific pieces (Bun server, static files) and, more importantly, the `domain` BoardLog adapter does I/O at construction (reads the head, forks a live-read pump). A Worker must build it per request, and the first attempt failed at plan time with `ns.getByName` undefined. Until a per-request adapter exists, the Cloudflare target hosts the durable log but nothing serves `/api/v1`, `/mcp` or the UI.
 - Auth on Cloudflare (Hyperdrive Postgres or D1) is not wired.
 - The offline plan of the Cloudflare stack needs a Cloudflare profile (the R2 bucket looks up the account). The Worker part planned offline: 3 creates and 5 binding changes.
 

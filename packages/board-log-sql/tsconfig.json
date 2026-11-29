@@ -1,0 +1,25 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "allowedUnstableApis": [
+          "@effect/vitest",
+          "effect/Arbitrary",
+          "effect/crypto/Digest",
+          "effect/crypto/SecureRandom",
+          "effect/FileSystem",
+          "effect/Path",
+          "@effect/platform-bun/BunServices",
+          "effect/sql/SqlClient",
+          "effect/sql/SqlError",
+          "@effect/sql-sqlite-bun",
+          "@effect/sql-pg"
+        ]
+      }
+    ]
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts"]
+}

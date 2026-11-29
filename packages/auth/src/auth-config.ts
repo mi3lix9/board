@@ -1,5 +1,11 @@
 import { Config, Context, Effect, Layer, Option, Redacted } from "effect";
 
+import {
+  DEFAULT_DATABASE_URL,
+  parseDatabaseUrl,
+  sqliteTarget,
+} from "./database-target.js";
+import type { DatabaseTarget } from "./database-target.js";
 import { openSignup, signupConfig } from "./signup.js";
 import type { SignupPolicy } from "./signup.js";
 
@@ -9,7 +15,7 @@ export interface GithubCredentials {
 }
 
 export interface AuthSettings {
-  readonly databaseUrl: Option.Option<Redacted.Redacted>;
+  readonly database: DatabaseTarget;
   readonly github: Option.Option<GithubCredentials>;
   readonly publicUrl: string;
   readonly secret: Redacted.Redacted;
@@ -17,7 +23,9 @@ export interface AuthSettings {
 }
 
 const settingsConfig = Config.all({
-  databaseUrl: Config.option(Config.Redacted("DATABASE_URL")),
+  databaseUrl: Config.Redacted("DATABASE_URL").pipe(
+    Config.withDefault(Redacted.make(DEFAULT_DATABASE_URL))
+  ),
   githubClientId: Config.option(Config.String("GITHUB_CLIENT_ID")),
   githubClientSecret: Config.option(Config.Redacted("GITHUB_CLIENT_SECRET")),
   publicUrl: Config.String("PUBLIC_URL"),
@@ -36,7 +44,7 @@ export class AuthConfig extends Context.Service<AuthConfig, AuthSettings>()(
       const parsed = yield* settingsConfig;
 
       return AuthConfig.of({
-        databaseUrl: parsed.databaseUrl,
+        database: yield* parseDatabaseUrl(Redacted.value(parsed.databaseUrl)),
         github: Option.zipWith(
           parsed.githubClientId,
           parsed.githubClientSecret,
@@ -50,7 +58,7 @@ export class AuthConfig extends Context.Service<AuthConfig, AuthSettings>()(
   );
 
   static settings(input: {
-    readonly databaseUrl?: string;
+    readonly database?: DatabaseTarget;
     readonly publicUrl: string;
     readonly secret: string;
     readonly signup?: SignupPolicy;
@@ -58,10 +66,7 @@ export class AuthConfig extends Context.Service<AuthConfig, AuthSettings>()(
     return Layer.succeed(
       AuthConfig,
       AuthConfig.of({
-        databaseUrl:
-          input.databaseUrl === undefined
-            ? Option.none()
-            : Option.some(Redacted.make(input.databaseUrl)),
+        database: input.database ?? sqliteTarget(":memory:"),
         github: Option.none(),
         publicUrl: normalizePublicUrl(input.publicUrl),
         secret: Redacted.make(input.secret),
