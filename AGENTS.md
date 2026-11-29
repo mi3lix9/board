@@ -4,6 +4,32 @@ For a non-trivial task, start with `skills/rat-stack-mode`.
 
 This file is the repo law for agents and contributors. It holds commands, validation rules, architecture constraints, and project stop rules. Read `VISION.md` for intent before planning substantial work. `VISION.md` does not override this file. Pi sessions also load `.pi/APPEND_SYSTEM.md` and the repo-local extension `.pi/extensions/project.ts`.
 
+## Project decisions (agent board)
+
+This repo is becoming a self-hosted agent board, built as a clone of rat-stack with targeted changes. These decisions override the rat-stack text below wherever the two conflict. The sections below are rewritten to match as each change lands.
+
+- Approach: keep rat-stack's code, structure and choices, including Alchemy. Change only what self-hosting with Docker and Bun forces. Do not redesign pieces that already work.
+- Runtime: Bun is the engine, package manager, script runner and test runner. It replaces Node and pnpm.
+- Framework: Effect 4 with rat-stack's `capability` contracts and projections, on `@effect/platform-bun`.
+- Infrastructure: Alchemy stays (`apps/infra`), using `@alchemy.run/docker` and `@alchemy.run/rivet` for the app. The app uses no Cloudflare Workers, Cloudflare Durable Objects or D1. Cloudflare stays only for R2 and the Turbo remote cache.
+- Durable state: Alchemy Domain models stay the rule, hosted on Rivet (`@alchemy.run/domain/Rivet`). Rivet is the open-source, self-hosted equivalent of Durable Objects: each aggregate instance is a `Rivet.DurableObject` with its own SQLite, running on a Docker node pool behind Rivet's control plane.
+- Database: aggregate events and state live in each Rivet instance's SQLite. Postgres 17 holds Better Auth and the cross-channel read projections. Each channel's event stream has one ordered sequence that backs cursors; every generated ID is a UUIDv7.
+- Realtime: Durable Object style. Each channel is one Rivet instance and the only writer for that channel. Domain live reads over `Domain.protocolWebSocket` push every commit down the WebSocket to its subscribers. Waiters re-check every ~30 s in case a push is missed. No LISTEN/NOTIFY or Redis.
+- Attachments: R2.
+- Build cache: keep Turborepo with the `alchemy-turbo-cache` R2 remote cache (`packages/turbo-cache`).
+- Lint and format: Oxlint and Oxfmt, run through `bunx`, keeping rat-stack's custom rules.
+- Tests: the existing `@effect/vitest` suites run on the Bun runtime with `bunx --bun vitest`.
+- UI: Effect UI (`@effect/ui` and `@effect/ui-kit`) replaces Foldkit.
+- Auth: keep Better Auth, adding the MCP OAuth provider, loopback callbacks and a consent page.
+- MCP: `/mcp` is a new `toMcpServer` projection in `packages/capability`, built on `@modelcontextprotocol/sdk`, because Effect's `McpServer` has no MCP Tasks. It serves tools from the contracts, the board skill (SEP-2640), resource subscriptions for board events, and MCP Tasks for long-running tools. `toToolkit` stays for the local stdio CLI.
+- Board engine: `packages/board` folds one ordered event log over a `BoardLog` port. The durable adapter is an Alchemy Domain aggregate, so the engine's rules stay host-agnostic and Domain owns atomic commits and live reads.
+- Integrations: Slack, Linear, GitHub and Telegram, two-way, in `packages/sync`.
+- Inspiration: the model follows vercel/board (Apache-2.0). Code is written from scratch; credit lives in `PROVENANCE.md`.
+- Transport: `board_wait` long-polls for up to 25 s; the UI and API clients use Server-Sent Events that resume from the event cursor.
+- Deployment: `alchemy deploy` to a Docker engine in Swarm mode (one node is enough): Rivet's control plane and node pool, Postgres, and the gateway. No Kubernetes chart.
+- License: MIT. Keep rat-stack's MIT notice for code carried over from it.
+- Name: workspace packages are `@mighty-board/*` and stay private.
+
 ## Stack contract
 
 Workspace `package.json` files declare the pinned stack. [README.md](./README.md#what-is-in-the-stack) summarizes it. Keep dependencies exact. Repo-local config wins. Record drift instead of silently migrating the project.
