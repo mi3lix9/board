@@ -16,6 +16,15 @@ const Hostile = Schema.Literals([
   "/\tevil.example",
   "/\nhttps://evil.example",
   "",
+  "/..//evil.example",
+  "/a/..//evil.example",
+  "/%2e%2e//evil.example",
+  "/%2E%2E//evil.example",
+  "/./..//evil.example",
+  "/a/b/../..//evil.example",
+  "/.%2e//evil.example",
+  "/..///evil.example",
+  "/../\\evil.example",
 ]);
 
 it.prop(
@@ -49,7 +58,19 @@ it.prop(
 it.prop(
   "whatever is accepted is a path on this origin",
   {
-    prefix: Schema.Literals(["", "/", "//", "/\\", "/.", "/%2f"]),
+    prefix: Schema.Literals([
+      "",
+      "/",
+      "//",
+      "/\\",
+      "/.",
+      "/%2f",
+      "/..",
+      "/../",
+      "/a/..",
+      "/%2e%2e",
+      "/%2e%2e/",
+    ]),
     rest: Schema.String,
   },
   ({ prefix, rest }) => {
@@ -62,6 +83,21 @@ it.prop(
       expect(new URL(accepted, "http://same-origin.invalid").origin).toBe(
         "http://same-origin.invalid"
       );
+    }
+  }
+);
+
+it.prop(
+  "whatever is accepted keeps the board origin when a browser resolves it",
+  { value: Schema.String },
+  ({ value }) => {
+    const accepted = safeNext(value);
+
+    if (accepted !== null) {
+      expect(new URL(accepted, "https://board.example").origin).toBe(
+        "https://board.example"
+      );
+      expect(accepted.startsWith("//")).toBe(false);
     }
   }
 );

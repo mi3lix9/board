@@ -25,8 +25,18 @@ export const safeNext = (value: string | null | undefined): string | null => {
   }
 
   const url = new URL(value, ORIGIN);
+  const normalized = `${url.pathname}${url.search}${url.hash}`;
 
-  return url.origin === ORIGIN
-    ? `${url.pathname}${url.search}${url.hash}`
-    : null;
+  if (
+    url.origin !== ORIGIN ||
+    !normalized.startsWith("/") ||
+    normalized.startsWith("//") ||
+    normalized.startsWith("/\\") ||
+    hasControl(normalized) ||
+    new URL(normalized, ORIGIN).origin !== ORIGIN
+  ) {
+    return null;
+  }
+
+  return normalized;
 };

@@ -14,7 +14,7 @@ const POSTGRES_USER = "mighty_board";
 
 const POSTGRES_DB = "mighty_board";
 
-const ATTACHMENTS_MOUNT = "/var/lib/mighty-board/attachments";
+const ATTACHMENTS_MOUNT = "/app/data/attachments";
 
 const r2Credentials = (settings: {
   readonly r2AccessKeyId: Option.Option<Redacted.Redacted>;

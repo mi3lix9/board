@@ -69,6 +69,7 @@ COPY --from=build /app/packages/database packages/database
 COPY --from=build /app/packages/client packages/client
 COPY --from=build /app/packages/sync packages/sync
 COPY --from=web /app/apps/web/dist apps/web/dist
+RUN mkdir -p /app/data/attachments && chown -R bun:bun /app/data
 USER bun
 EXPOSE 4100
 CMD ["bun", "apps/server/src/main.ts"]

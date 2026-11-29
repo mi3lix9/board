@@ -7,12 +7,21 @@ const Local = Schema.String.check(Schema.isPattern(/^[a-z]{3,8}$/u));
 
 const Mode = Schema.Literals(["closed", "invite", "open"]);
 
+const verified = (email: string) => ({ email, emailVerified: true });
+
+const unverified = (email: string) => ({ email, emailVerified: false });
+
 it.prop(
   "a stranger is admitted only under open sign-up, once people exist",
   { local: Local, mode: Mode },
   ({ local, mode }) => {
     const policy = signupPolicyOf({ mode, owners: "boss@example.com" });
-    const decision = decideSignup(policy, `${local}@stranger.test`, 3);
+
+    const decision = decideSignup(
+      policy,
+      verified(`${local}@stranger.test`),
+      3
+    );
 
     expect(decision.allowed).toBe(mode === "open");
   }
@@ -30,12 +39,18 @@ it.prop(
     };
 
     expect(
-      decideSignup(signupPolicyOf({ ...input, mode: "invite" }), email, 2)
-        .allowed
+      decideSignup(
+        signupPolicyOf({ ...input, mode: "invite" }),
+        verified(email),
+        2
+      ).allowed
     ).toBe(true);
     expect(
-      decideSignup(signupPolicyOf({ ...input, mode: "closed" }), email, 2)
-        .allowed
+      decideSignup(
+        signupPolicyOf({ ...input, mode: "closed" }),
+        verified(email),
+        2
+      ).allowed
     ).toBe(false);
   }
 );
@@ -46,7 +61,32 @@ it.prop(
   ({ mode }) => {
     const policy = signupPolicyOf({ mode, owners: "Boss@Example.com" });
 
-    expect(decideSignup(policy, "boss@example.COM", 5).allowed).toBe(true);
+    expect(decideSignup(policy, verified("boss@example.COM"), 5).allowed).toBe(
+      true
+    );
+  }
+);
+
+it.prop(
+  "a listed owner or invited email is refused until it is verified, in every mode but open",
+  { local: Local, mode: Mode },
+  ({ local, mode }) => {
+    const email = `${local}@listed.test`;
+
+    const policy = signupPolicyOf({
+      invites: email,
+      mode,
+      owners: `${email},boss@example.com`,
+    });
+
+    const unverifiedDecision = decideSignup(policy, unverified(email), 4);
+
+    expect(unverifiedDecision.allowed).toBe(mode === "open");
+    expect(decideSignup(policy, verified(email), 4).allowed).toBe(true);
+
+    if (!unverifiedDecision.allowed) {
+      expect(unverifiedDecision.reason).toContain("verified");
+    }
   }
 );
 
@@ -56,16 +96,18 @@ it.prop(
   ({ existing }) => {
     const policy = signupPolicyOf({ mode: "closed" });
 
-    expect(decideSignup(policy, "first@example.com", existing).allowed).toBe(
-      existing === 0
-    );
+    expect(
+      decideSignup(policy, unverified("first@example.com"), existing).allowed
+    ).toBe(existing === 0);
   }
 );
 
 it("never bootstraps when owners are configured", () => {
   const policy = signupPolicyOf({ mode: "closed", owners: "user:abc" });
 
-  expect(decideSignup(policy, "first@example.com", 0).allowed).toBe(false);
+  expect(decideSignup(policy, verified("first@example.com"), 0).allowed).toBe(
+    false
+  );
 });
 
 it("splits owners into principal ids and emails", () => {
