@@ -25,6 +25,9 @@
           "effect/http/HttpServer",
           "effect/http/HttpServerRequest",
           "effect/http/HttpServerResponse",
+          "effect/http/Cookies",
+          "effect/http/HttpClientResponse",
+          "effect/rpc/RpcClient",
           "effect/rpc/RpcSerialization",
           "effect/rpc/RpcServer"
         ]

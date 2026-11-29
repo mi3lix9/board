@@ -1,16 +1,12 @@
 import { Board, BoardLog, displayActor } from "@mighty-board/board";
-import type {
-  Actor,
-  BoardError,
-  ClaimHandle,
-  TaskItem,
-} from "@mighty-board/board";
-import { Effect, Layer, Ref } from "effect";
+import type { Actor, BoardError } from "@mighty-board/board";
+import { Effect, Layer } from "effect";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 
 import { BoardClient, BoardClientError, notInDemo } from "../board-client.ts";
 import type { BoardClientService } from "../board-client.ts";
+import { trackClaims } from "../claims.ts";
 import { ada } from "./cast.ts";
 import { seedBoard } from "./seed.ts";
 import { runSimulator } from "./simulator.ts";
@@ -33,41 +29,10 @@ export const engineLayer = Board.layer().pipe(
   )
 );
 
-const missingHandle = (id: string) =>
-  new BoardClientError({
-    code: "claim_lost",
-    message: `This tab holds no claim on task "${id}". The claim belongs to another actor or another tab. Fix: claim the task again, or ask its holder.`,
-  });
-
 export const makeDemoClient = Effect.gen(function* makeDemoClient() {
   const board = yield* Board;
   const log = yield* BoardLog;
-  const handles = yield* Ref.make<ReadonlyMap<string, ClaimHandle>>(new Map());
-
-  const handleFor = (id: string) =>
-    Ref.get(handles).pipe(
-      Effect.flatMap((held) => {
-        const handle = held.get(id);
-
-        return handle === undefined
-          ? Effect.fail(missingHandle(id))
-          : Effect.succeed(handle);
-      })
-    );
-
-  const forget = (id: string) =>
-    Ref.update(
-      handles,
-      (held) => new Map([...held].filter(([key]) => key !== id))
-    );
-
-  const remember = (id: string, handle: ClaimHandle) =>
-    Ref.update(handles, (held) => new Map([...held, [id, handle]]));
-
-  const settle = (id: string) => (item: TaskItem) =>
-    item.task.state === "claimed"
-      ? Effect.succeed(item)
-      : Effect.as(forget(id), item);
+  const claims = yield* trackClaims;
 
   const touched = <A, E>(effect: Effect.Effect<A, E>) =>
     Effect.tap(effect, () => board.seen(demoMe, "ui"));
@@ -102,34 +67,34 @@ export const makeDemoClient = Effect.gen(function* makeDemoClient() {
     signUp: () => Effect.fail(notInDemo("Creating an account")),
     taskAssign: (input) => touched(call(board.taskAssign(demoMe, input))),
     taskBlock: (input) =>
-      Ref.get(handles).pipe(
-        Effect.flatMap((held) =>
+      claims.peek(input.id).pipe(
+        Effect.flatMap((claim) =>
           call(
             board.taskBlock(demoMe, {
-              claim: held.get(input.id),
+              claim,
               id: input.id,
               reason: input.reason,
             })
           )
         ),
-        Effect.flatMap(settle(input.id)),
+        Effect.flatMap(claims.settle(input.id)),
         touched
       ),
     taskCancel: (input) =>
       touched(
         call(board.taskCancel(demoMe, input)).pipe(
-          Effect.flatMap(settle(input.id))
+          Effect.flatMap(claims.settle(input.id))
         )
       ),
     taskClaim: (input) =>
       touched(
         call(board.taskClaim(demoMe, input)).pipe(
-          Effect.tap((claimed) => remember(input.id, claimed.claim)),
+          Effect.tap((claimed) => claims.remember(input.id, claimed.claim)),
           Effect.map((claimed) => claimed.item)
         )
       ),
     taskComplete: (input) =>
-      handleFor(input.id).pipe(
+      claims.require(input.id).pipe(
         Effect.flatMap((handle) =>
           call(
             board.taskComplete(demoMe, {
@@ -139,7 +104,7 @@ export const makeDemoClient = Effect.gen(function* makeDemoClient() {
             })
           )
         ),
-        Effect.flatMap(settle(input.id)),
+        Effect.flatMap(claims.settle(input.id)),
         touched
       ),
     taskCreate: (input) =>
@@ -149,7 +114,7 @@ export const makeDemoClient = Effect.gen(function* makeDemoClient() {
         )
       ),
     taskFail: (input) =>
-      handleFor(input.id).pipe(
+      claims.require(input.id).pipe(
         Effect.flatMap((handle) =>
           call(
             board.taskFail(demoMe, {
@@ -159,26 +124,24 @@ export const makeDemoClient = Effect.gen(function* makeDemoClient() {
             })
           )
         ),
-        Effect.flatMap(settle(input.id)),
+        Effect.flatMap(claims.settle(input.id)),
         touched
       ),
     taskList: (input) => call(board.taskList(demoMe, input)),
     taskRelease: (input) =>
-      handleFor(input.id).pipe(
+      claims.require(input.id).pipe(
         Effect.flatMap((handle) =>
           call(board.taskRelease(demoMe, { ...handle, id: input.id }))
         ),
-        Effect.flatMap(settle(input.id)),
+        Effect.flatMap(claims.settle(input.id)),
         touched
       ),
     taskRenew: (input) =>
-      handleFor(input.id).pipe(
+      claims.require(input.id).pipe(
         Effect.flatMap((handle) =>
           call(board.taskRenew(demoMe, { ...handle, id: input.id }))
         ),
-        Effect.tap((renewed) =>
-          remember(input.id, { epoch: renewed.epoch, token: renewed.token })
-        ),
+        Effect.tap((renewed) => claims.remember(input.id, renewed)),
         Effect.map((renewed) => renewed.item),
         touched
       ),

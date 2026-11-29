@@ -43,7 +43,10 @@
           "effect/http/FetchHttpClient",
           "effect/http/HttpClient",
           "effect/http/HttpClientRequest",
-          "effect/http/HttpClientResponse"
+          "effect/http/HttpClientResponse",
+          "effect/rpc/RpcClient",
+          "effect/rpc/RpcClientError",
+          "effect/rpc/RpcSerialization"
         ]
       }
     ],

@@ -1,13 +1,7 @@
 import { BunServices } from "@effect/platform-bun";
 import { describe, expect, it } from "@effect/vitest";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import {
-  CallToolResultSchema,
-  CreateTaskResultSchema,
-  ResourceUpdatedNotificationSchema,
-} from "@modelcontextprotocol/sdk/types.js";
-import { Duration, Effect, Option, Queue, Schema } from "effect";
+import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
+import { Effect, Option, Queue, Schema } from "effect";
 import * as Digest from "effect/crypto/Digest";
 import * as z from "zod";
 
@@ -17,10 +11,17 @@ import {
   bodyOf,
   call,
   newPerson,
-  serveApp,
   uniqueChannel,
   TestApp,
 } from "./harness.ts";
+import {
+  connect,
+  headOf,
+  notifications,
+  settledStatus,
+  startWaitTask,
+  takeWithin,
+} from "./mcp-client.ts";
 
 const Posted = Schema.Struct({ id: Schema.String, text: Schema.String });
 
@@ -42,23 +43,6 @@ const SkillEntry = z.looseObject({
   uri: z.string(),
 });
 
-const connect = Effect.fnUntraced(function* connect(token: string) {
-  const base = yield* serveApp;
-  const client = new Client({ name: "full-agent", version: "0.0.0" });
-
-  const transport = new StreamableHTTPClientTransport(new URL(`${base}/mcp`), {
-    requestInit: { headers: { authorization: `Bearer ${token}` } },
-  });
-
-  yield* Effect.addFinalizer(() =>
-    Effect.promise(() => client.close().catch(() => {}))
-  );
-
-  yield* Effect.promise(() => client.connect(transport));
-
-  return client;
-});
-
 const postAs = Effect.fnUntraced(function* postAs(
   token: string,
   channel: string,
@@ -75,24 +59,6 @@ const sha256 = Effect.fnUntraced(function* sha256(text: string) {
   return `sha256:${yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(text))}`;
 });
 
-const notifications = Effect.fnUntraced(function* notifications(
-  client: Client
-) {
-  const updates = yield* Queue.unbounded<string>();
-
-  client.setNotificationHandler(
-    ResourceUpdatedNotificationSchema,
-    (notification) => {
-      Queue.offerUnsafe(updates, notification.params.uri);
-    }
-  );
-
-  return updates;
-});
-
-const takeWithin = (updates: Queue.Queue<string>, millis: number) =>
-  Queue.take(updates).pipe(Effect.timeoutOption(Duration.millis(millis)));
-
 const untilUpdate = (
   updates: Queue.Queue<string>,
   trigger: Effect.Effect<unknown, never, TestApp>
@@ -106,50 +72,6 @@ const untilUpdate = (
       ? received.value
       : yield* untilUpdate(updates, trigger);
   });
-
-const settledStatus = (client: Client, taskId: string) => {
-  const poll: Effect.Effect<string> = Effect.gen(function* check() {
-    const task = yield* Effect.promise(() =>
-      client.experimental.tasks.getTask(taskId)
-    );
-
-    return task.status === "working"
-      ? yield* Effect.sleep("50 millis").pipe(Effect.andThen(poll))
-      : task.status;
-  });
-
-  return poll;
-};
-
-const startWaitTask = (client: Client, channel: string, after: string) =>
-  Effect.promise(() =>
-    client.request(
-      {
-        method: "tools/call",
-        params: {
-          arguments: { after, filter: { channel }, timeout: 120 },
-          name: "board_wait",
-          task: { ttl: 300_000 },
-        },
-      },
-      CreateTaskResultSchema
-    )
-  );
-
-const headOf = (client: Client) =>
-  Effect.promise(() =>
-    client.callTool({ arguments: { limit: 1 }, name: "board_events" })
-  ).pipe(
-    Effect.flatMap(
-      Schema.decodeUnknownEffect(
-        Schema.Struct({ structuredContent: Schema.Unknown })
-      )
-    ),
-    Effect.flatMap((result) =>
-      Schema.decodeUnknownEffect(Page)(result.structuredContent)
-    ),
-    Effect.orDie
-  );
 
 describe("full MCP surface over Streamable HTTP", () => {
   it.layer(TestApp.layer, { excludeTestServices: true })(

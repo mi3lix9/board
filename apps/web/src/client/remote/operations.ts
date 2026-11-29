@@ -1,72 +1,136 @@
-import { Context, Effect, Layer } from "effect";
+import type { BoardError } from "@mighty-board/board";
+import { boardContracts } from "@mighty-board/board/contracts";
+import { toRpcGroup } from "@mighty-board/capability/rpc-group";
+import { Context, Effect, Layer, Predicate } from "effect";
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import { RpcClient, RpcSerialization } from "effect/rpc";
+import type { RpcClientError } from "effect/rpc";
 
 import { BoardClientError } from "../board-client.ts";
 import type { BoardOperations } from "../board-client.ts";
-
-export const operationNames = {
-  channelCreate: "channel_create",
-  channelList: "channel_list",
-  edit: "message_edit",
-  label: "message_label",
-  messages: "message_list",
-  post: "message_post",
-  presenceList: "presence_list",
-  react: "message_react",
-  remove: "message_delete",
-  reply: "message_reply",
-  taskAssign: "task_assign",
-  taskBlock: "task_block",
-  taskCancel: "task_cancel",
-  taskClaim: "task_claim",
-  taskComplete: "task_complete",
-  taskCreate: "task_create",
-  taskFail: "task_fail",
-  taskList: "task_list",
-  taskRelease: "task_release",
-  taskRenew: "task_renew",
-  taskReopen: "task_reopen",
-  taskUnblock: "task_unblock",
-  thread: "message_get",
-  threads: "thread_list",
-} as const satisfies Readonly<Record<keyof BoardOperations, string>>;
+import { trackClaims } from "../claims.ts";
 
 export class RemoteOperations extends Context.Service<
   RemoteOperations,
   BoardOperations
 >()("@mighty-board/web/RemoteOperations") {}
 
-const unwired = (method: keyof BoardOperations) =>
-  new BoardClientError({
-    code: "not_wired",
-    message: `The board server's \`${operationNames[method]}\` is not wired into this build. The RPC client over \`toRpcGroup\` from \`@mighty-board/board/contracts\` provides it. Fix: provide \`RemoteOperations\` from \`apps/web/src/client/remote/operations.ts\`, or run with \`VITE_BOARD_MODE=demo\`.`,
-  });
+const toClientError = (
+  error: BoardError | RpcClientError.RpcClientError
+): BoardClientError =>
+  Predicate.isTagged(error, "RpcClientError")
+    ? new BoardClientError({
+        code: "transport",
+        message: `Calling the board server failed: ${error.message}. Fix: check that you are signed in at \`/sign-in\` and that the board server is running.`,
+      })
+    : new BoardClientError({ code: error._tag, message: error.message });
 
-const fail = (method: keyof BoardOperations) => () =>
-  Effect.fail(unwired(method));
+const call = <A>(
+  effect: Effect.Effect<A, BoardError | RpcClientError.RpcClientError>
+) => effect.pipe(Effect.mapError(toClientError));
 
-export const unwiredOperations = Layer.succeed(RemoteOperations, {
-  channelCreate: fail("channelCreate"),
-  channelList: Effect.fail(unwired("channelList")),
-  edit: fail("edit"),
-  label: fail("label"),
-  messages: fail("messages"),
-  post: fail("post"),
-  presenceList: Effect.fail(unwired("presenceList")),
-  react: fail("react"),
-  remove: fail("remove"),
-  reply: fail("reply"),
-  taskAssign: fail("taskAssign"),
-  taskBlock: fail("taskBlock"),
-  taskCancel: fail("taskCancel"),
-  taskClaim: fail("taskClaim"),
-  taskComplete: fail("taskComplete"),
-  taskCreate: fail("taskCreate"),
-  taskFail: fail("taskFail"),
-  taskList: fail("taskList"),
-  taskRelease: fail("taskRelease"),
-  taskRenew: fail("taskRenew"),
-  taskReopen: fail("taskReopen"),
-  taskUnblock: fail("taskUnblock"),
-  thread: fail("thread"),
-  threads: fail("threads"),
+const makeRemoteOperations = Effect.gen(function* makeOperations() {
+  const rpc = yield* RpcClient.make(toRpcGroup(boardContracts).group);
+  const claims = yield* trackClaims;
+
+  const operations: BoardOperations = {
+    channelCreate: (input) =>
+      call(rpc.channel_create(input)).pipe(
+        Effect.map((result) => result.channel)
+      ),
+    channelList: call(rpc.channel_list({})),
+    edit: (input) => call(rpc.message_edit(input)),
+    label: (input) => call(rpc.message_label(input)),
+    messages: (input) => call(rpc.message_list(input)),
+    post: (input) => call(rpc.message_post(input)),
+    presenceList: call(rpc.presence_list({ within: 900 })),
+    react: (input) => call(rpc.message_react(input)),
+    remove: (input) => call(rpc.message_delete(input)),
+    reply: (input) => call(rpc.message_reply(input)),
+    taskAssign: (input) => call(rpc.task_assign(input)),
+    taskBlock: (input) =>
+      claims.peek(input.id).pipe(
+        Effect.flatMap((claim) =>
+          call(rpc.task_block({ claim, id: input.id, reason: input.reason }))
+        ),
+        Effect.flatMap(claims.settle(input.id))
+      ),
+    taskCancel: (input) =>
+      call(rpc.task_cancel(input)).pipe(
+        Effect.flatMap(claims.settle(input.id))
+      ),
+    taskClaim: (input) =>
+      call(rpc.task_claim(input)).pipe(
+        Effect.flatMap((claimed) =>
+          claimed === null
+            ? Effect.fail(
+                new BoardClientError({
+                  code: "NothingReady",
+                  message: `Task "${input.id}" was not ready to claim. Fix: refresh the task and try again.`,
+                })
+              )
+            : Effect.as(claims.remember(input.id, claimed.claim), claimed.item)
+        )
+      ),
+    taskComplete: (input) =>
+      claims.require(input.id).pipe(
+        Effect.flatMap((handle) =>
+          call(
+            rpc.task_complete({ ...handle, id: input.id, result: input.result })
+          )
+        ),
+        Effect.flatMap(claims.settle(input.id))
+      ),
+    taskCreate: (input) =>
+      call(rpc.task_create(input)).pipe(
+        Effect.tap((created) =>
+          created.claim === null
+            ? Effect.void
+            : claims.remember(created.item.message.id, created.claim)
+        ),
+        Effect.map((created) => created.item)
+      ),
+    taskFail: (input) =>
+      claims.require(input.id).pipe(
+        Effect.flatMap((handle) =>
+          call(rpc.task_fail({ ...handle, id: input.id, reason: input.reason }))
+        ),
+        Effect.flatMap(claims.settle(input.id))
+      ),
+    taskList: (input) => call(rpc.task_list(input)),
+    taskRelease: (input) =>
+      claims.require(input.id).pipe(
+        Effect.flatMap((handle) =>
+          call(rpc.task_release({ ...handle, id: input.id }))
+        ),
+        Effect.flatMap(claims.settle(input.id))
+      ),
+    taskRenew: (input) =>
+      claims.require(input.id).pipe(
+        Effect.flatMap((handle) =>
+          call(rpc.task_renew({ ...handle, id: input.id }))
+        ),
+        Effect.tap((renewed) => claims.remember(input.id, renewed)),
+        Effect.map((renewed) => renewed.item)
+      ),
+    taskReopen: (input) => call(rpc.task_reopen(input)),
+    taskUnblock: (input) => call(rpc.task_unblock(input)),
+    thread: (input) => call(rpc.message_get(input)),
+    threads: (input) => call(rpc.thread_list(input)),
+  };
+
+  return operations;
 });
+
+export const rpcOperations = Layer.effect(
+  RemoteOperations,
+  makeRemoteOperations
+).pipe(
+  Layer.provide(
+    RpcClient.layerProtocolHttp({
+      transformClient: HttpClient.mapRequest(HttpClientRequest.setUrl("/rpc")),
+      url: "",
+    })
+  ),
+  Layer.provide([RpcSerialization.layerNdjson, FetchHttpClient.layer])
+);

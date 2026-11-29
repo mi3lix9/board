@@ -43,7 +43,8 @@
     "typecheck:fast-scripts": "tsrs --noEmit -p tsconfig.json",
     "typecheck:parity": "bun run --cwd packages/core typecheck:parity",
     "typecheck-scripts": "effect-tsrs diagnostics --project tsconfig.json --strict --type-check",
-    "vendor:agent-sources": "./scripts/vendor-agent-sources.sh"
+    "vendor:agent-sources": "./scripts/vendor-agent-sources.sh",
+    "dev": "turbo run build --filter=@mighty-board/server... --filter=@mighty-board/web && MIGHTY_BOARD_DEV=1 bun apps/server/src/main.ts"
   },
   "devDependencies": {
     "@earendil-works/pi-coding-agent": "1.5.2",
