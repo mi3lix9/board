@@ -56,7 +56,7 @@ Workspace `package.json` files declare the pinned stack. [README.md](./README.md
 - Hook scripts under `scripts/hooks/` keep a Node shebang; they are tool-side and run before any Bun install.
 - `alchemy-turbo-cache` is a Git dependency whose own `prepare` expects pnpm and its dev dependencies. Bun installs neither, so the root `postinstall` builds it with `tsc -p node_modules/alchemy-turbo-cache/tsconfig.build.json`. It is not in `trustedDependencies`.
 - pnpm's `minimumReleaseAgeExclude` has no Bun counterpart here, so `scripts/bump-checkers.ts`, `scripts/checker-age-exceptions.ts` and their tests are gone. Bump `tsrs` and `@yielded/effect-tsrs` by hand in the package manifests and run `bun run typecheck:parity`.
-- Alchemy resource identities (stack `RatStack`, state store `alchemy-state-store-ratstack-state-store`, Turbo cache team `rat-stack`) are unchanged so the cartridge's resource FQNs keep their tested names. Rename them in one change before the first real deploy.
+- Alchemy resource identities are renamed: stack `MightyBoard`, state store `alchemy-state-store-mighty-board-state-store`, Turbo cache team `mighty-board`.
 - `@effect/platform-bun` replaces `@effect/platform-node` everywhere. `NodeCrypto` becomes `BunCrypto`, whose layers still come from `@effect/platform-node-shared`, so `tsconfig` allow-lists name both modules.
 - Code mode is cut. The invoker (`invokerFor`) and catalog helpers stay in `packages/capability` because devtools' `rat_call` and `rat_describe` use them; the sandbox runtime, `toCodeMode` and their tests are deleted.
 - With `mcp --devtools` over stdio, direct tool calls are not recorded by the call log (REST calls are, see `apps/cli/test/serve.test.ts`). The old end-to-end test only recorded through code mode. Not fixed here.
@@ -106,7 +106,7 @@ Workspace `package.json` files declare the pinned stack. [README.md](./README.md
   - Role: Composition root: `stats`, `openapi`, `serve [--devtools]`, `mcp [--devtools]`, the flag commands, and `board <operation>`, which projects the board contracts with `toCommand` and runs them against a server through `@mighty-board/client` (`MIGHTY_BOARD_URL`, `MIGHTY_BOARD_TOKEN`, `MIGHTY_BOARD_AS`). `src/surfaces.ts` is the only place projections are instantiated; `src/command.ts` maps them to subcommands; `src/cli.ts` provides `FileInspector` and the Bun platform
 - **`@mighty-board/infra`**:
   - Path: `apps/infra`
-  - Role: Alchemy Stack. For now it declares only the Turbo cache cartridge; later slices add Docker, Rivet and R2 targets
+  - Role: Alchemy stacks. `alchemy.run.ts` is the base stack (Turbo cache). `targets/docker-rivet.ts` deploys to a Docker Swarm engine (Rivet control plane and pool running the board log Domain model from `src/rivet-node.ts`, Postgres 17, R2 unless `ATTACHMENTS=local`, the gateway from `apps/server/Dockerfile` with `BOARD_LOG=rivet`). `targets/cloudflare.ts` hosts the board log on Durable Objects; its gateway is a documented gap. `bun run plan:docker|plan:cloudflare|deploy:docker|deploy:cloudflare`; `docs/deploy.md` has prerequisites and backups. `docker-compose.yml` at the root is the quick-start only.
 
 Removed from rat-stack: `apps/site`, `apps/web`, `apps/catalog`, and the packages `deploy`, `check-harness`, `intake-live`, `subscriber-delivery`, `events`, `basin`, `crash`, `lore`, `wiki`, `learn`, `mdfx`, `og`, `code-snippets` and `motion`, plus `.brain/`, the content, deploy, cafe and tokenmaxx scripts, and the skills that served them.
 
@@ -157,7 +157,7 @@ Run `bun run fix` only when you intend to rewrite files. Finish with `bunx turbo
 
 ## Deploy
 
-Deployment targets arrive with later slices: `alchemy deploy` to a Docker Swarm engine through `apps/infra`. Until then `bun run infra:plan` previews the Turbo cache Stack only, and `bun run infra:deploy` needs approval.
+`docs/deploy.md` chooses between the Docker Swarm + Rivet target and the Cloudflare target. `bun run infra:plan` previews the Turbo cache Stack; `bun run plan:docker` and `bun run plan:cloudflare` preview the targets. Deploys need approval.
 
 ## Fence (cheating is uncomfortable)
 

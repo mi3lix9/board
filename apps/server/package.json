@@ -17,6 +17,7 @@
     "@effect/platform-bun": "4.1.4",
     "@mighty-board/auth": "workspace:*",
     "@mighty-board/board": "workspace:*",
+    "@mighty-board/board-log-domain": "workspace:*",
     "@mighty-board/capability": "workspace:*",
     "effect": "4.1.4"
   },

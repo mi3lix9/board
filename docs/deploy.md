@@ -1,0 +1,82 @@
+# Deploying mighty-board
+
+Pick one target. Each target is its own Alchemy stack with its own state, so changing target later is a fresh deploy, not a migration.
+
+| Target | File | Use it for | State |
+| --- | --- | --- | --- |
+| Quick-start | `docker-compose.yml` | Trying the board on one machine | none (events live in process memory) |
+| Docker Swarm + Rivet | `apps/infra/targets/docker-rivet.ts` | Self-hosting for real | Alchemy local state |
+| Cloudflare | `apps/infra/targets/cloudflare.ts` | Hosting the durable log on Durable Objects (partial, see gaps) | Cloudflare state store |
+
+## Quick-start: Docker Compose
+
+Not a production target. The server runs `BOARD_LOG=domain`, the Domain model hosted in the server process, so a restart erases the board. Postgres holds Better Auth only.
+
+```sh
+export AUTH_SECRET=$(openssl rand -hex 32)
+docker compose up --build
+```
+
+The server listens on `http://127.0.0.1:4100`. Stop it with `docker compose down`; add `-v` to delete the Postgres volume.
+
+## Docker Swarm + Rivet
+
+Prerequisites:
+
+- A Docker engine in swarm mode. Run `docker swarm init` once (add `--advertise-addr <ip>` on a host with several interfaces). The stack does not own the swarm: destroying a `Docker.Swarm` resource runs `docker swarm leave --force`.
+- Bun and `bun install`.
+- `PUBLIC_URL` (the origin users reach) and `AUTH_SECRET` (32 or more random characters) in the environment.
+- A Cloudflare profile only when attachments use R2 (the default). Set `ATTACHMENTS=local` to skip the bucket.
+
+```sh
+export PUBLIC_URL=https://board.example.com AUTH_SECRET=$(openssl rand -hex 32)
+bun run plan:docker --stage prod
+bun run deploy:docker --stage prod
+```
+
+`deploy:docker` first runs `apps/infra/src/swarm-check.ts`, which fails with `<what>. <why>. Fix: docker swarm init` when the engine is not a swarm. `plan:docker` does not need a swarm.
+
+What it creates (14 resources in the offline plan with `ATTACHMENTS=local`):
+
+- Rivet control plane (`rivetdev/engine:3.0.0`), its overlay network, admin token, namespace and the `RivetData` volume.
+- A Rivet pool of one node that loads `BoardLogRivet` from `apps/infra/src/rivet-node.ts`, the board log Domain model.
+- Postgres 17 with the `PostgresData` volume, for Better Auth. `DATABASE_URL` is built from a generated password.
+- The gateway: the `apps/server/Dockerfile` image as a swarm service with `BOARD_LOG=rivet`, joined to the control plane's network, port `GATEWAY_PORT` (default 80) published.
+- An R2 bucket `Attachments` unless `ATTACHMENTS=local`.
+
+The Turbo remote cache stays in the base stack (`bun run infra:plan`).
+
+### Backups
+
+Rivet's single-instance control plane keeps recent writes on its own disk, and Rivet calls it a development and test setup. Back up both volumes:
+
+```sh
+docker service scale <stack>-RivetEngine=0
+docker run --rm -v <RivetData volume>:/data -v "$PWD":/backup busybox tar czf /backup/rivet-data.tgz -C /data .
+docker service scale <stack>-RivetEngine=1
+
+docker exec $(docker ps -q -f name=Postgres) pg_dump -U mighty_board mighty_board | gzip > postgres.sql.gz
+```
+
+Find the volume and service names with `docker volume ls` and `docker service ls`. Stop the engine for the copy so the files are consistent. Restore by recreating the volume from the archive before `deploy:docker`, and by piping the dump into `psql`.
+
+## Cloudflare
+
+```sh
+alchemy login
+bun run plan:cloudflare --stage prod --profile <profile>
+bun run deploy:cloudflare --stage prod --profile <profile>
+```
+
+Creates the `BoardLogHost` Worker with the board log Durable Objects (`domainCloudflare()`), and the `Attachments` R2 bucket. The Worker serves the Domain's own HTTP API for the board log (`BoardLogApi`).
+
+### Gaps
+
+- **The board gateway does not run on Workers yet.** The gateway needs Bun-specific pieces (Bun server, static files) and, more importantly, the `domain` BoardLog adapter does I/O at construction (reads the head, forks a live-read pump). A Worker must build it per request, and the first attempt failed at plan time with `ns.getByName` undefined. Until a per-request adapter exists, the Cloudflare target hosts the durable log but nothing serves `/api/v1`, `/mcp` or the UI. `BOARD_LOG=cloudflare` on the Bun server fails with a message saying so.
+- Auth on Cloudflare (Hyperdrive Postgres or D1) is not wired.
+- The offline plan of the Cloudflare stack needs a Cloudflare profile (the R2 bucket looks up the account). The Worker part planned offline: 3 creates and 5 binding changes.
+
+## Not verified
+
+- No target was deployed. Images, the Rivet node bundle, control-plane health and the gateway's Rivet client (`BOARD_LOG=rivet`, built on a minimal `RuntimeContext` in `packages/board-log-domain/src/rivet-client.ts`) are untested against a live Rivet.
+- Whether Domain's live reads over Rivet push through the WebSocket or fall back to polling is unverified; the adapter handles both because it re-reads from the cursor.

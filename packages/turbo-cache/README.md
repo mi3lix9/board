@@ -1,6 +1,6 @@
 # Turbo remote cache
 
-This package is rat-stack's declaration of [alchemy-turbo-cache](https://github.com/joelhooks/alchemy-turbo-cache/tree/b38115bee650aceb6e7dd1eb503209a4d32a5381), version `0.1.0`. The external package owns the protocol adapter, Worker, R2 bucket, generated team credentials and read-only token handoff. This package keeps only the project configuration and an adoption seam test.
+This package is mighty-board's declaration of [alchemy-turbo-cache](https://github.com/joelhooks/alchemy-turbo-cache/tree/b38115bee650aceb6e7dd1eb503209a4d32a5381), version `0.1.0`. The external package owns the protocol adapter, Worker, R2 bucket, generated team credentials and read-only token handoff. This package keeps only the project configuration and an adoption seam test.
 
 ## Declaration and installation
 
@@ -12,16 +12,16 @@ The configuration preserves these logical resource identities:
 
 - `TurboCache`
 - `TurboCacheFoundation/TurboCacheBucket`
-- `TurboCacheFoundation/TurboCacheToken-rat-stack`
-- `TurboCacheFoundation/TurboCacheReaderToken-rat-stack`
+- `TurboCacheFoundation/TurboCacheToken-mighty-board`
+- `TurboCacheFoundation/TurboCacheReaderToken-mighty-board`
 
-The team is `rat-stack`, retention is seven days from upload, and only stage `prod` retains resources. Reads do not extend retention; R2 lifecycle deletion is asynchronous. Changing the resource prefix or team changes identity, so inspect a production plan before deployment.
+The team is `mighty-board`, retention is seven days from upload, and only stage `prod` retains resources. Reads do not extend retention; R2 lifecycle deletion is asynchronous. Changing the resource prefix or team changes identity, so inspect a production plan before deployment.
 
 ## Protocol boundary and trust
 
 Turbo's binary artifact protocol remains an external adapter. A capability projection requires struct inputs, excludes HEAD, and cannot preserve the raw upload stream and per-artifact response headers. The package adds no application capability or alternate agent route.
 
-R2 stores disposable CI outputs under `team/hash`. Each generated bearer authorizes only its team's prefix. A writer can replace artifacts in that team. The declaration enables a separate reader for `rat-stack`; every reader must name a configured team.
+R2 stores disposable CI outputs under `team/hash`. Each generated bearer authorizes only its team's prefix. A writer can replace artifacts in that team. The declaration enables a separate reader for `mighty-board`; every reader must name a configured team.
 
 Readers may GET or HEAD artifacts, GET status, and POST bulk metadata queries. Other calls, including PUT and event acknowledgement, return 403. Use readers for deploy builds and worker gates that reuse CI artifacts without permission to replace them. Trusted CI keeps the writer role.
 
@@ -32,12 +32,12 @@ A reader can see the team's artifacts, so it is not a confidentiality boundary w
 After the desk deploys and approves the account, stage and receiver:
 
 ```sh
-bunx turbo-cache:token --team rat-stack --stage prod -- <trusted-command> [args]
+bunx turbo-cache:token --team mighty-board --stage prod -- <trusted-command> [args]
 ```
 
 The role defaults to `writer`. For read-only consumers, add `--role reader` before `-- <trusted-command>`. Reader handoff requires a completed reader resource and never falls back to the writer. Configure those consumers with `TURBO_CACHE=remote:r`; this change declares the reader but does not distribute it.
 
-The root script invokes the package's executable with `--stack RatStack --state-store alchemy-state-store-ratstack-state-store --prefix TurboCache --teams rat-stack`. Supply `--stage` explicitly.
+The root script invokes the package's executable with `--stack MightyBoard --state-store alchemy-state-store-mighty-board-state-store --prefix TurboCache --teams mighty-board`. Supply `--stage` explicitly.
 
 The operator's secret tool injects `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. This read-only handoff uses completed Alchemy state and refuses state-store bootstrap or upgrade. Deployment authentication remains separate and uses Alchemy profiles.
 

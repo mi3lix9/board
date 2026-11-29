@@ -4,13 +4,14 @@ import { BunHttpServer, BunRuntime, BunServices } from "@effect/platform-bun";
 import { AuthConfig, authLive, authLiveWith } from "@mighty-board/auth";
 import { Board } from "@mighty-board/board";
 import { Console, Effect, Layer } from "effect";
-import { HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { HttpServer } from "effect/http";
 
 import { composeApp } from "./app.ts";
 import { boardLogLayer } from "./board-log.ts";
 import { ServerConfig } from "./config.ts";
 import { cryptoLayer } from "./crypto.ts";
 import { DEV_SECRET, seedDemo } from "./dev.ts";
+import { webHandler } from "./web-handler.ts";
 
 const infrastructure = Layer.unwrap(
   Effect.gen(function* selectInfrastructure() {
@@ -26,7 +27,9 @@ const infrastructure = Layer.unwrap(
       : authLive;
 
     return Board.layer().pipe(
-      Layer.provide(boardLogLayer(config.boardLog)),
+      Layer.provide(
+        boardLogLayer({ boardId: config.boardId, kind: config.boardLog })
+      ),
       Layer.provideMerge(auth)
     );
   })
@@ -54,12 +57,7 @@ const serve = Effect.gen(function* serveBoard() {
     );
   }
 
-  const handler = Effect.gen(function* handleRequest() {
-    const request = yield* HttpServerRequest.HttpServerRequest;
-    const web = yield* HttpServerRequest.toWeb(request);
-
-    return HttpServerResponse.fromWeb(yield* app.handle(web));
-  }).pipe(Effect.orDie);
+  const handler = webHandler(app);
 
   yield* Console.log(
     `mighty-board listening on http://${config.host}:${String(config.port)}`

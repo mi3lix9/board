@@ -1,7 +1,11 @@
 import { Config, Context, Effect, Layer, Option } from "effect";
 
+import { BOARD_LOG_KINDS } from "./board-log.ts";
+import type { BoardLogKind } from "./board-log.ts";
+
 export interface ServerSettings {
-  readonly boardLog: "domain" | "memory";
+  readonly boardId: string;
+  readonly boardLog: BoardLogKind;
   readonly dev: boolean;
   readonly host: string;
   readonly port: number;
@@ -14,7 +18,8 @@ const DEV_HOST = "127.0.0.1";
 const CONTAINER_HOST = "0.0.0.0";
 
 const settingsConfig = Config.all({
-  boardLog: Config.Literals(["memory", "domain"], "BOARD_LOG").pipe(
+  boardId: Config.String("BOARD_ID").pipe(Config.withDefault("main")),
+  boardLog: Config.Literals(BOARD_LOG_KINDS, "BOARD_LOG").pipe(
     Config.withDefault("memory" as const)
   ),
   dev: Config.Boolean("MIGHTY_BOARD_DEV").pipe(Config.withDefault(false)),
@@ -33,6 +38,7 @@ export class ServerConfig extends Context.Service<
       const parsed = yield* settingsConfig;
 
       return ServerConfig.of({
+        boardId: parsed.boardId,
         boardLog: parsed.boardLog,
         dev: parsed.dev,
         host: parsed.dev ? DEV_HOST : CONTAINER_HOST,

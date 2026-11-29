@@ -42,7 +42,7 @@
       "budget": [
         "test",
         [
-          "the installed cartridge preserves rat-stack resource identities and the credential handoff"
+          "the installed cartridge preserves mighty-board resource identities and the credential handoff"
         ],
         "timeout",
         "180000"

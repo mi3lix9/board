@@ -51,7 +51,11 @@
       "version": "0.1.0",
       "dependencies": {
         "@alchemy.run/cloudflare": "2.0.0-beta.87",
+        "@alchemy.run/docker": "2.0.0-beta.87",
+        "@alchemy.run/domain": "2.0.0-beta.87",
+        "@alchemy.run/rivet": "2.0.0-beta.87",
         "@effect/platform-bun": "4.1.4",
+        "@mighty-board/board-log-domain": "workspace:*",
         "@mighty-board/turbo-cache": "workspace:*",
         "alchemy": "2.0.0-beta.87",
         "effect": "4.1.4",
@@ -70,6 +74,7 @@
         "@effect/platform-bun": "4.1.4",
         "@mighty-board/auth": "workspace:*",
         "@mighty-board/board": "workspace:*",
+        "@mighty-board/board-log-domain": "workspace:*",
         "@mighty-board/capability": "workspace:*",
         "effect": "4.1.4",
       },
@@ -128,6 +133,7 @@
         "@alchemy.run/domain": "2.0.0-beta.87",
         "@alchemy.run/rivet": "2.0.0-beta.87",
         "@mighty-board/board": "workspace:*",
+        "alchemy": "2.0.0-beta.87",
         "effect": "4.1.4",
       },
       "devDependencies": {

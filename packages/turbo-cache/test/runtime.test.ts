@@ -15,7 +15,7 @@ const { test } = Test.make({
 });
 
 test.provider(
-  "the installed cartridge preserves rat-stack resource identities and the credential handoff",
+  "the installed cartridge preserves mighty-board resource identities and the credential handoff",
   (stack) =>
     Effect.gen(function* cartridgeAdoption() {
       // @effect-diagnostics-next-line anyUnknownInErrorContext:off -- ScratchStack erases provider errors; this local runtime-test boundary converts failure to a defect.
@@ -30,8 +30,8 @@ test.provider(
       expect(fqns.toSorted()).toEqual([
         "TurboCache",
         "TurboCacheFoundation/TurboCacheBucket",
-        "TurboCacheFoundation/TurboCacheReaderToken-rat-stack",
-        "TurboCacheFoundation/TurboCacheToken-rat-stack",
+        "TurboCacheFoundation/TurboCacheReaderToken-mighty-board",
+        "TurboCacheFoundation/TurboCacheToken-mighty-board",
       ]);
 
       const values = yield* handoffToken(
@@ -42,18 +42,18 @@ test.provider(
         {
           args: [
             "-e",
-            "let input=''; process.stdin.on('data',x=>input+=x); process.stdin.on('end',async()=>{ if(!/^[a-f0-9]{64}$/.test(input))process.exit(1); const response=await fetch(process.argv[1]+'/v8/artifacts/status?slug=rat-stack',{headers:{authorization:'Bearer '+input}}); process.exit(response.status===200?0:2); });",
+            "let input=''; process.stdin.on('data',x=>input+=x); process.stdin.on('end',async()=>{ if(!/^[a-f0-9]{64}$/.test(input))process.exit(1); const response=await fetch(process.argv[1]+'/v8/artifacts/status?slug=mighty-board',{headers:{authorization:'Bearer '+input}}); process.exit(response.status===200?0:2); });",
             deployment.url ?? "",
           ],
           command: process.execPath,
           resourceNamePrefix: "TurboCache",
-          team: "rat-stack",
-          teams: ["rat-stack"],
+          team: "mighty-board",
+          teams: ["mighty-board"],
         }
       );
 
       expect(values.TURBO_API).toBe(new URL(deployment.url ?? "").origin);
-      expect(values.TURBO_TEAM).toBe("rat-stack");
+      expect(values.TURBO_TEAM).toBe("mighty-board");
 
       const readerValues = yield* handoffToken(
         (fqn) =>
@@ -63,19 +63,19 @@ test.provider(
         {
           args: [
             "-e",
-            "let input=''; process.stdin.on('data',x=>input+=x); process.stdin.on('end',async()=>{ if(!/^[a-f0-9]{64}$/.test(input))process.exit(1); const url=process.argv[1]+'/v8/artifacts'; const headers={authorization:'Bearer '+input}; const status=await fetch(url+'/status?slug=rat-stack',{headers}); const write=await fetch(url+'/reader-probe?slug=rat-stack',{method:'PUT',headers,body:'forbidden'}); process.exit(status.status===200&&write.status===403?0:2); });",
+            "let input=''; process.stdin.on('data',x=>input+=x); process.stdin.on('end',async()=>{ if(!/^[a-f0-9]{64}$/.test(input))process.exit(1); const url=process.argv[1]+'/v8/artifacts'; const headers={authorization:'Bearer '+input}; const status=await fetch(url+'/status?slug=mighty-board',{headers}); const write=await fetch(url+'/reader-probe?slug=mighty-board',{method:'PUT',headers,body:'forbidden'}); process.exit(status.status===200&&write.status===403?0:2); });",
             deployment.url ?? "",
           ],
           command: process.execPath,
           resourceNamePrefix: "TurboCache",
           role: "reader",
-          team: "rat-stack",
-          teams: ["rat-stack"],
+          team: "mighty-board",
+          teams: ["mighty-board"],
         }
       );
 
       expect(readerValues.TURBO_API).toBe(new URL(deployment.url ?? "").origin);
-      expect(readerValues.TURBO_TEAM).toBe("rat-stack");
+      expect(readerValues.TURBO_TEAM).toBe("mighty-board");
     }),
   { timeout: 180_000 }
 );
