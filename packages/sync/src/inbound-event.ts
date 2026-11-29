@@ -31,12 +31,3 @@ export class InboundEvent extends Schema.Class<
   text: Schema.String,
   thread: Schema.optional(Schema.String),
 }) {}
-
-export const eventRef = (event: InboundEvent): ExternalRef =>
-  new ExternalRef({
-    channel: event.channel,
-    key: event.key,
-    message: event.messageId,
-    provider: event.provider,
-    thread: event.thread ?? event.messageId,
-  });
