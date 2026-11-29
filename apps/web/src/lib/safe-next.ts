@@ -40,3 +40,8 @@ export const safeNext = (value: string | null | undefined): string | null => {
 
   return normalized;
 };
+
+export const platformCallbackURL = (
+  next: string | null | undefined,
+  origin: string
+): string => new URL(safeNext(next) ?? "/", origin).href;

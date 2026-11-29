@@ -24,10 +24,12 @@ import { liveMessages } from "../live.ts";
 import {
   CreateToken,
   LoadMe,
+  LoadPlatforms,
   LoadTokens,
   RevokeToken,
   RunBoardAction,
   SignIn,
+  StartPlatformSignIn,
   WaitBeforeDismissal,
 } from "./commands.ts";
 import { meOf, rowThreads } from "./derive.ts";
@@ -50,7 +52,12 @@ const AppDef = Html.component({
   props: AppProps,
   restore: (model) => ({
     ...model,
-    signIn: { ...model.signIn, password: "", submitting: false },
+    signIn: {
+      ...model.signIn,
+      password: "",
+      platform: null,
+      submitting: false,
+    },
   }),
 });
 
@@ -347,6 +354,7 @@ export const AppNoDeps = AppDef.make({
       notices: [],
       now: $.props.now,
       pending: null,
+      platforms: null,
       recent: [],
       route: $.props.route,
       signIn: {
@@ -355,6 +363,7 @@ export const AppNoDeps = AppDef.make({
         error: null,
         name: "",
         password: "",
+        platform: null,
         submitting: false,
       },
       theme: $.props.theme,
@@ -362,8 +371,12 @@ export const AppNoDeps = AppDef.make({
       view: emptyView,
     };
 
-    return routeIs($.props.route, "Tokens")
-      ? $.set(model).run(LoadMe.make({})).run(LoadTokens.make({}))
+    if (routeIs($.props.route, "Tokens")) {
+      return $.set(model).run(LoadMe.make({})).run(LoadTokens.make({}));
+    }
+
+    return routeIs($.props.route, "SignIn")
+      ? $.set(model).run(LoadMe.make({})).run(LoadPlatforms.make({}))
       : $.set(model).run(LoadMe.make({}));
   },
   subscriptions: ({ model }) => [
@@ -406,13 +419,22 @@ export const AppNoDeps = AppDef.make({
         ? $.evolve({ lease: Math.min(3600, Math.max(30, seconds)) })
         : $.model;
     },
-    ChangedRoute: ($, { route }) =>
-      routeIs(route, "Tokens") && !$.model.tokens.loaded
-        ? $.evolve({ catchUp: null, focus: 0, route }).run(LoadTokens.make({}))
-        : $.evolve({
-            focus: routeIs($.model.route, route._tag) ? $.model.focus : 0,
-            route,
-          }),
+    ChangedRoute: ($, { route }) => {
+      if (routeIs(route, "Tokens") && !$.model.tokens.loaded) {
+        return $.evolve({ catchUp: null, focus: 0, route }).run(
+          LoadTokens.make({})
+        );
+      }
+
+      const moved = $.evolve({
+        focus: routeIs($.model.route, route._tag) ? $.model.focus : 0,
+        route,
+      });
+
+      return routeIs(route, "SignIn") && $.model.platforms === null
+        ? moved.run(LoadPlatforms.make({}))
+        : moved;
+    },
     ChangedSignInEmail: ($, { value }) =>
       $.evolve({ signIn: { ...$.model.signIn, email: value } }),
     ChangedSignInName: ($, { value }) =>
@@ -433,6 +455,17 @@ export const AppNoDeps = AppDef.make({
       $.model.mode === "remote" && $.model.me === null
         ? $.model
         : $.run(RunBoardAction.make({ action })),
+    ClickedPlatform: ($, { id }) =>
+      $.model.signIn.submitting || $.model.signIn.platform !== null
+        ? $.model
+        : $.evolve({
+            signIn: { ...$.model.signIn, error: null, platform: id },
+          }).run(
+            StartPlatformSignIn.make({
+              next: signInDestination($.model.route),
+              providerId: id,
+            })
+          ),
     ClickedCloseDialog: ($) => $.evolve({ dialog: null }),
     ClickedCloseHelp: ($) => $.evolve({ help: false }),
     ClickedDismissNotice: ($, { id }) =>
@@ -448,7 +481,9 @@ export const AppNoDeps = AppDef.make({
     CompletedNavigation: ($) => $.model,
     FailedBoardAction: ($, { code, message }) => {
       if (code === "unauthenticated" && $.model.mode === "remote") {
-        return $.run(navigate(AppRoute.SignIn({ search: {} })));
+        return routeIs($.model.route, "SignIn")
+          ? $.model
+          : $.run(navigate(AppRoute.SignIn({ search: {} })));
       }
 
       const next = notice($.model, describeFailure(code, message), "error");
@@ -459,11 +494,18 @@ export const AppNoDeps = AppDef.make({
     },
     FailedSignIn: ($, { message }) =>
       $.evolve({
-        signIn: { ...$.model.signIn, error: message, submitting: false },
+        signIn: {
+          ...$.model.signIn,
+          error: message,
+          platform: null,
+          submitting: false,
+        },
       }),
     FailedTokens: ($, { message }) =>
       $.evolve({ tokens: { ...$.model.tokens, error: message, loaded: true } }),
+    LeavingForPlatform: ($, { url }) => $.run(LeaveTo.make({ to: url })),
     LoadedMe: ($, { actor }) => $.evolve({ me: actor }),
+    LoadedPlatforms: ($, { platforms }) => $.evolve({ platforms }),
     LoadedTokens: ($, { list }) =>
       $.evolve({
         tokens: { ...$.model.tokens, error: null, list, loaded: true },
@@ -529,7 +571,7 @@ export const AppNoDeps = AppDef.make({
       );
     },
     SubmittedSignIn: ($) =>
-      $.model.signIn.submitting
+      $.model.signIn.submitting || $.model.signIn.platform !== null
         ? $.model
         : $.evolve({
             signIn: { ...$.model.signIn, error: null, submitting: true },
@@ -592,6 +634,8 @@ export const App = AppNoDeps.pipe(
       RunBoardAction.layer,
       LoadMe.layer,
       SignIn.layer,
+      LoadPlatforms.layer,
+      StartPlatformSignIn.layer,
       LoadTokens.layer,
       CreateToken.layer,
       RevokeToken.layer
