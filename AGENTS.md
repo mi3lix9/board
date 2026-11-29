@@ -60,6 +60,7 @@ Workspace `package.json` files declare the pinned stack. [README.md](./README.md
 - `@effect/platform-bun` replaces `@effect/platform-node` everywhere. `NodeCrypto` becomes `BunCrypto`, whose layers still come from `@effect/platform-node-shared`, so `tsconfig` allow-lists name both modules.
 - Code mode is cut. The invoker (`invokerFor`) and catalog helpers stay in `packages/capability` because devtools' `rat_call` and `rat_describe` use them; the sandbox runtime, `toCodeMode` and their tests are deleted.
 - With `mcp --devtools` over stdio, direct tool calls are not recorded by the call log (REST calls are, see `apps/cli/test/serve.test.ts`). The old end-to-end test only recorded through code mode. Not fixed here.
+- Auth runs plain Better Auth `1.7.23` with `@better-auth/oauth-provider` and `@better-auth/api-key` at the same pin, not the Alchemy Better Auth wrapper. MCP access tokens are opaque (`disableJwtPlugin`), hashed with SHA-256, and verified in process. The Postgres path (`pg` plus Better Auth migrations at startup) has no automated test yet; every auth test runs on the in-memory adapter. The `/sign-in` page named as the OAuth `loginPage` belongs to the web app and does not exist yet.
 - Lint rules that only guarded deleted code are removed: `learn-snippet-idiom`, `audited-content-regex`, `no-code-snippets-in-runtime`, and the events-cartridge boundary checks, with their tests.
 
 ## Packages
@@ -75,10 +76,10 @@ Workspace `package.json` files declare the pinned stack. [README.md](./README.md
   - Role: `inspectFile` contract, handler, lifecycle machine and `FileInspector`; `ConfigService` and `AppConfig`; the typed flags port, declarations, ladder and ledger engine with the `flip_feature_flag`, `record_flag_evidence` and `read_flag_ledger` contracts; the fence tests for the lint plugins, landmines and VCS policy
 - **`@mighty-board/database`**:
   - Path: `packages/database`
-  - Role: Database cartridge: the `RunLog` service and the `DatabaseVendor` choice (D1 or Hyperdrive Postgres), with each vendor's schema, migrations, and resources. The D1 vendor stays because auth imports it; later slices move auth to Postgres.
+  - Role: Database cartridge: the `RunLog` service and the `DatabaseVendor` choice (D1 or Hyperdrive Postgres), with each vendor's schema, migrations, and resources.
 - **`@mighty-board/auth`**:
   - Path: `packages/auth`
-  - Role: Better Auth cartridge over the chosen `DatabaseVendor`: `Auth`, `CurrentPerson`, and the RPC middleware that provides it; only `Unauthenticated` crosses the wire. `@mighty-board/auth/devtools` adds `runAsPerson`, the dev-only `rat_test_person` capability, and `testPersonLayer`
+  - Role: Better Auth cartridge. `PrincipalResolver.resolve(headers)` returns a `Principal` (`user:<id>`, kind `person`, `token` or `mcp`, optional `profile` from `X-Board-As` or the MCP client's name) from an `mbk_` API token, an MCP OAuth access token, or a session cookie. `ApiTokens` creates, lists and revokes hashed API tokens. `AuthRoutes.handle` serves `/api/auth/*`, the two `/.well-known` documents and the `/consent` page for the server to mount. `AuthConfig` reads `PUBLIC_URL`, `AUTH_SECRET`, `DATABASE_URL` and the GitHub pair; no `DATABASE_URL` means an in-memory store that a restart erases. `@mighty-board/auth/devtools` adds `runAsPerson`, the dev-only `rat_test_person` capability, and `testPersonLayer`
 - **`@mighty-board/flags`**:
   - Path: `packages/flags`
   - Role: Typed flags cartridge: scoped evidence ladders, Config and memory adapters, cartridge-owned Alchemy KV, and a default Durable Object ledger. Core owns declarations and the flag contracts. Only the CLI mounts operator capabilities; its default composition has no live ledger

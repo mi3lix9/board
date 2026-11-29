@@ -2,24 +2,20 @@ import { expect, it } from "@effect/vitest";
 import { defineContract } from "@mighty-board/capability/define";
 import { toRpcGroup } from "@mighty-board/capability/rpc-group";
 import { PersonIdSchema } from "@mighty-board/database";
-import { RuntimeContext } from "alchemy";
 import { Context, Effect, Fiber, Layer, Queue, Schema } from "effect";
 import type * as Headers from "effect/http/Headers";
-import * as HttpServerRequest from "effect/http/HttpServerRequest";
-import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { RpcClient, RpcServer } from "effect/rpc";
 import type { RpcGroup } from "effect/rpc";
 import type * as RpcMessage from "effect/rpc/RpcMessage";
 
 import {
-  Auth,
   CurrentPerson,
   CurrentPersonMiddleware,
   CurrentPersonMiddlewareLayer,
+  PrincipalResolver,
   Unauthenticated,
 } from "../src/index.js";
-
-const authSecret = "local-test-secret-with-enough-entropy";
+import { signUp, testAuth } from "./harness.js";
 
 const currentPersonContract = defineContract("currentPerson", {
   description: "Return the signed-in person's id.",
@@ -38,62 +34,19 @@ const personHandler = PersonRpcs.toLayerHandler("currentPerson", () =>
   )
 );
 
-const authAndMiddleware = Layer.provideMerge(
-  CurrentPersonMiddlewareLayer,
-  Auth.memoryLayer(authSecret)
-);
+const services = Layer.mergeAll(
+  personHandler,
+  CurrentPersonMiddlewareLayer
+).pipe(Layer.provideMerge(testAuth()));
 
-const services = Layer.provideMerge(
-  Layer.mergeAll(personHandler, authAndMiddleware),
-  RuntimeContext.phantom
-);
+it.effect("protects an RPC call with the resolved person", () =>
+  Effect.gen(function* protectsRpc() {
+    const cookie = yield* signUp("rpc@example.com", "Rpc Person");
+    const resolver = yield* PrincipalResolver;
 
-it.effect("signs up, signs in, reads a session, and protects an RPC call", () =>
-  Effect.gen(function* testAuthAndRpc() {
-    const auth = yield* Auth;
-
-    const signUp = yield* auth.api.signUpEmail({
-      body: {
-        email: "auth-test@example.com",
-        name: "Auth Test",
-        password: "password1234",
-      },
-    });
-
-    const personId = yield* Schema.decodeEffect(PersonIdSchema)(signUp.user.id);
-
-    const signInResponse = yield* auth.fetch.pipe(
-      Effect.provideService(
-        HttpServerRequest.HttpServerRequest,
-        HttpServerRequest.fromWeb(
-          new Request("http://auth.test/auth/sign-in/email", {
-            body: JSON.stringify({
-              email: "auth-test@example.com",
-              password: "password1234",
-            }),
-            headers: { "content-type": "application/json" },
-            method: "POST",
-          })
-        )
-      ),
-      Effect.flatMap((response) =>
-        Effect.sync(() => HttpServerResponse.toWeb(response))
-      ),
-      Effect.orDie
+    const principal = yield* resolver.resolve(
+      new globalThis.Headers({ cookie })
     );
-
-    expect(signInResponse.status).toBe(200);
-
-    const cookie = signInResponse.headers
-      .getSetCookie()
-      .map((value) => value.split(";")[0])
-      .join("; ");
-
-    expect(cookie).not.toBe("");
-
-    const session = yield* auth.getSession(new globalThis.Headers({ cookie }));
-
-    expect(session?.user.id).toBe(personId);
 
     const responses =
       yield* Queue.unbounded<
@@ -127,7 +80,7 @@ it.effect("signs up, signs in, reads a session, and protects an RPC call", () =>
 
     const authenticatedPerson = yield* callCurrentPerson({ cookie });
 
-    expect(authenticatedPerson).toBe(personId);
+    expect(`user:${authenticatedPerson}`).toBe(principal.id);
 
     const anonymousFailure = yield* Effect.flip(callCurrentPerson());
 
