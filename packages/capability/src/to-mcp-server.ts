@@ -152,6 +152,10 @@ export interface McpServerOptions<
   readonly sessionIdGenerator?: () => string;
   readonly sessionIdleTimeout?: Duration.Input;
   readonly maxSessions?: number;
+  readonly maxSessionsPerPrincipal?: number;
+  readonly principalOf?: (
+    provided: Context.Context<Provided>
+  ) => string | undefined;
 }
 
 export interface McpServerHandle {
@@ -335,11 +339,77 @@ interface Session {
   readonly dispose: () => Promise<void>;
   readonly touch: () => void;
   readonly stopWatching: () => void;
+  readonly principal: string | undefined;
+  readonly streams: StreamCount;
+  readonly busy: () => boolean;
 }
+
+interface StreamCount {
+  open: number;
+}
+
+const isEventStream = (response: Response) =>
+  response.body !== null &&
+  (response.headers.get("content-type") ?? "").includes("text/event-stream");
+
+const trackStream = (
+  response: Response,
+  streams: StreamCount,
+  onClosed: () => void
+): Response => {
+  if (response.body === null || !isEventStream(response)) {
+    return response;
+  }
+
+  const source: ReadableStream<Uint8Array> = response.body;
+  const reader = source.getReader();
+  streams.open += 1;
+  let finished = false;
+
+  const finish = () => {
+    if (!finished) {
+      finished = true;
+      streams.open -= 1;
+      onClosed();
+    }
+  };
+
+  const body = new ReadableStream<Uint8Array>({
+    cancel: async (reason) => {
+      finish();
+      await reader.cancel(reason);
+    },
+    pull: async (controller) => {
+      try {
+        const next = await reader.read();
+
+        if (next.done) {
+          finish();
+          controller.close();
+
+          return;
+        }
+
+        controller.enqueue(next.value);
+      } catch (error) {
+        finish();
+        controller.error(error);
+      }
+    },
+  });
+
+  return new Response(body, {
+    headers: response.headers,
+    status: response.status,
+    statusText: response.statusText,
+  });
+};
 
 export const DEFAULT_SESSION_IDLE_TIMEOUT = Duration.minutes(30);
 
 export const DEFAULT_MAX_SESSIONS = 1000;
+
+export const DEFAULT_MAX_SESSIONS_PER_PRINCIPAL = 20;
 
 const isJsonObject = Schema.is(Schema.Record(Schema.String, Schema.Unknown));
 
@@ -464,6 +534,9 @@ const createHandle = <Provided, ResourceRequirements>(
   );
 
   const maxSessions = options.maxSessions ?? DEFAULT_MAX_SESSIONS;
+
+  const maxPerPrincipal =
+    options.maxSessionsPerPrincipal ?? DEFAULT_MAX_SESSIONS_PER_PRINCIPAL;
 
   const makeSession = (fallback: Context.Context<never>) => {
     const fibers = new Map<string, Fiber.Fiber<unknown, unknown>>();
@@ -771,12 +844,13 @@ const createHandle = <Provided, ResourceRequirements>(
       store.cleanup();
     };
 
-    return { dispose, server };
+    return { busy: () => fibers.size > 0, dispose, server };
   };
 
   const handleWeb = async (
     request: Request,
-    provided: Context.Context<never>
+    provided: Context.Context<never>,
+    principal: string | undefined
   ): Promise<Response> => {
     const authInfo = {
       clientId: "",
@@ -797,7 +871,11 @@ const createHandle = <Provided, ResourceRequirements>(
       session.touch();
 
       try {
-        return await session.transport.handleRequest(request, { authInfo });
+        return trackStream(
+          await session.transport.handleRequest(request, { authInfo }),
+          session.streams,
+          session.touch
+        );
       } finally {
         session.touch();
       }
@@ -821,7 +899,29 @@ const createHandle = <Provided, ResourceRequirements>(
       );
     }
 
-    const { dispose, server } = makeSession(base);
+    const held =
+      principal === undefined
+        ? 0
+        : [...sessions.values()].filter(
+            (session) => session.principal === principal
+          ).length;
+
+    if (held >= maxPerPrincipal) {
+      return Response.json(
+        {
+          error: {
+            code: -32_002,
+            message: `This identity already holds ${String(held)} MCP sessions, its limit of ${String(maxPerPrincipal)}. Fix: reuse an open session, close the ones you no longer need with HTTP DELETE, or raise \`MCP_MAX_SESSIONS_PER_PRINCIPAL\`.`,
+          },
+          id: null,
+          jsonrpc: "2.0",
+        },
+        { headers: { "retry-after": "30" }, status: 429 }
+      );
+    }
+
+    const streams: StreamCount = { open: 0 };
+    const { busy, dispose, server } = makeSession(base);
 
     const closeSession = (id: string) => {
       const session = sessions.get(id);
@@ -839,7 +939,15 @@ const createHandle = <Provided, ResourceRequirements>(
         const expire = Effect.sleep(Duration.millis(idleMillis)).pipe(
           Effect.andThen(
             Effect.promise(async () => {
-              if (sessions.get(id)?.transport !== transport) {
+              const current = sessions.get(id);
+
+              if (current?.transport !== transport) {
+                return;
+              }
+
+              if (streams.open > 0 || busy()) {
+                current.touch();
+
                 return;
               }
 
@@ -852,7 +960,10 @@ const createHandle = <Provided, ResourceRequirements>(
         let watcher = Effect.runFork(expire);
 
         sessions.set(id, {
+          busy,
           dispose,
+          principal,
+          streams,
           server,
           stopWatching: () => {
             Effect.runFork(Fiber.interrupt(watcher));
@@ -875,9 +986,13 @@ const createHandle = <Provided, ResourceRequirements>(
     if (transport.sessionId === undefined) {
       await dispose();
       await server.close();
+
+      return response;
     }
 
-    return response;
+    return trackStream(response, streams, () => {
+      sessions.get(transport.sessionId ?? "")?.touch();
+    });
   };
 
   const provideFor = (
@@ -888,13 +1003,21 @@ const createHandle = <Provided, ResourceRequirements>(
       : options.provide(request).pipe(
           // SAFETY: the provided services are only read back through the capabilities' declared requirements, which the signature of `toMcpServer` ties to `Provided`.
           // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- requirements are tracked in the signature, not in the value.
-          Effect.map((provided) => provided as Context.Context<never>)
+          Effect.map((provided) => provided)
         );
 
   const handle = (request: Request): Effect.Effect<Response> =>
     provideFor(request).pipe(
       Effect.flatMap((provided) =>
-        Effect.promise(() => handleWeb(request, Context.merge(base, provided)))
+        Effect.promise(() =>
+          handleWeb(
+            request,
+            Context.merge(base, provided),
+            // SAFETY: `principalOf` is typed over the `Provided` services that `provide` returned, which `provided` holds.
+            // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the erased context is the one `provide` built.
+            options.principalOf?.(provided as Context.Context<Provided>)
+          )
+        )
       ),
       Effect.match({
         onFailure: (response) => response,

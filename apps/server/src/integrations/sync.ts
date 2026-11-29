@@ -12,6 +12,7 @@ import { Context, Effect, Layer, Match, Semaphore } from "effect";
 import * as HttpClient from "effect/http/HttpClient";
 
 import { errorResponse } from "../error-envelope.ts";
+import { startIntegrationAccess } from "./access.ts";
 import { encodeInbound, startInboundSync } from "./inbound.ts";
 import { startOutboundSync } from "./outbound.ts";
 import type { IntegrationSettings } from "./settings.ts";
@@ -58,6 +59,12 @@ const make = (settings: IntegrationSettings) =>
       ...providers,
     ]);
 
+    const access = yield* startIntegrationAccess({
+      board,
+      configured: settings.links,
+      keys: settings.providers.map((provider) => provider.key),
+    });
+
     yield* Effect.forEach(
       settings.links,
       (link) =>
@@ -79,6 +86,8 @@ const make = (settings: IntegrationSettings) =>
           ),
       { discard: true }
     );
+
+    yield* access.refresh;
 
     // oxlint-disable-next-line unicorn/no-array-method-this-argument -- `Effect.forEach` is not `Array#forEach`; its second argument is the effectful mapper.
     const gated = yield* Effect.forEach(settings.providers, (provider) =>

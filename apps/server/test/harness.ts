@@ -98,16 +98,16 @@ export class TestApp extends Context.Service<TestApp, App>()(
       Layer.provideMerge(infrastructure)
     );
 
-  static readonly layerRestricted = (options: RestrictedOptions) =>
+  static readonly layerRestricted = (
+    options: RestrictedOptions,
+    settings: IntegrationSettings = noIntegrations(PUBLIC_URL),
+    platform: Layer.Layer<HttpClient.HttpClient> = silentPlatform
+  ) =>
     Layer.effect(
       TestApp,
       composeApp({ publicUrl: PUBLIC_URL, webDist: "/nonexistent-web-dist" })
     ).pipe(
-      Layer.provideMerge(
-        Sync.layer(noIntegrations(PUBLIC_URL)).pipe(
-          Layer.provide(silentPlatform)
-        )
-      ),
+      Layer.provideMerge(Sync.layer(settings).pipe(Layer.provide(platform))),
       Layer.provideMerge(restrictedInfrastructure(options))
     );
 

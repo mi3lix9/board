@@ -1,13 +1,23 @@
 // oxlint-disable unicorn/no-useless-undefined, typescript/no-invalid-void-type -- Effect's unit value is `void`: `Deferred<void>` needs an explicit type argument.
 import { describe, expect, it } from "@effect/vitest";
 import type { Schema } from "effect";
-import { Deferred, Duration, Effect, Ref, Stream } from "effect";
+import {
+  Clock,
+  Context,
+  Deferred,
+  Duration,
+  Effect,
+  Ref,
+  Stream,
+} from "effect";
 
 import { toMcpServer } from "../src/to-mcp-server.js";
 import type { McpServerHandle } from "../src/to-mcp-server.js";
 import { echo } from "./fixtures.js";
 
 const MCP_URL = "http://localhost/mcp";
+
+class Caller extends Context.Service<Caller, string>()("test/Caller") {}
 
 const initialize = {
   id: 1,
@@ -94,12 +104,16 @@ const subscribed = (mcp: McpServerHandle, id: string, uri: string) =>
 const buildWith = (options: {
   readonly idle: Duration.Input;
   readonly max?: number;
+  readonly perPrincipal?: number;
+  readonly ticks?: boolean;
   readonly onStop?: Deferred.Deferred<void>;
   readonly started?: Ref.Ref<number>;
 }) =>
   toMcpServer([echo], {
     maxSessions: options.max ?? 10,
+    maxSessionsPerPrincipal: options.perPrincipal ?? 10,
     name: "expiry",
+    principalOf: () => undefined,
     resources: {
       list: () => Effect.succeed([]),
       read: () => Effect.succeed([]),
@@ -109,7 +123,11 @@ const buildWith = (options: {
             ? Effect.void
             : Ref.update(options.started, (count) => count + 1)
         ).pipe(
-          Stream.concat(Stream.never),
+          Stream.concat(
+            options.ticks === true
+              ? Stream.tick(Duration.millis(60))
+              : Stream.never
+          ),
           Stream.ensuring(
             options.onStop === undefined
               ? Effect.void
@@ -226,5 +244,104 @@ describe("MCP session lifetime", () => {
 
       expect(yield* mcp.sessionCount).toBe(2);
     })
+  );
+
+  it.live(
+    "keeps a subscribed session with an open stream alive past the idle timeout, and expires it once the stream closes",
+    () =>
+      Effect.gen(function* listening() {
+        const stopped = yield* Deferred.make<void>();
+
+        const mcp = yield* buildWith({
+          idle: Duration.millis(200),
+          onStop: stopped,
+          ticks: true,
+        });
+
+        const id = yield* openSession(mcp);
+        yield* subscribed(mcp, id, "test://x");
+
+        const stream = yield* mcp.handle(
+          new Request(MCP_URL, {
+            headers: {
+              accept: "text/event-stream",
+              "mcp-protocol-version": "2025-06-18",
+              "mcp-session-id": id,
+            },
+            method: "GET",
+          })
+        );
+
+        const source: ReadableStream<Uint8Array> =
+          stream.body ?? new ReadableStream<Uint8Array>();
+
+        const reader = source.getReader();
+        const decoder = new TextDecoder();
+        let seen = "";
+        const started = yield* Clock.currentTimeMillis;
+
+        while ((yield* Clock.currentTimeMillis) - started < 700) {
+          const chunk = yield* Effect.promise(() => reader.read());
+
+          if (chunk.done) {
+            break;
+          }
+
+          seen += decoder.decode(chunk.value);
+        }
+
+        expect(
+          seen.split("notifications/resources/updated").length - 1
+        ).toBeGreaterThan(3);
+        expect(yield* mcp.sessionCount).toBe(1);
+
+        yield* Effect.promise(() => reader.cancel());
+
+        yield* Deferred.await(stopped).pipe(
+          Effect.timeoutOrElse({
+            duration: Duration.seconds(5),
+            orElse: () => Effect.die(new Error("session never expired")),
+          })
+        );
+
+        expect(yield* mcp.sessionCount).toBe(0);
+      })
+  );
+
+  it.live(
+    "caps sessions per principal while another principal still opens sessions",
+    () =>
+      Effect.gen(function* perPrincipal() {
+        const mcp = yield* toMcpServer<readonly [typeof echo], Caller>([echo], {
+          maxSessions: 10,
+          maxSessionsPerPrincipal: 2,
+          name: "principal-cap",
+          principalOf: (provided) => Context.get(provided, Caller),
+          provide: (request) =>
+            Effect.succeed(
+              Context.make(Caller, request.headers.get("x-caller") ?? "nobody")
+            ),
+          version: "0.0.0",
+        });
+
+        const open = (caller: string) =>
+          mcp.handle(
+            new Request(MCP_URL, {
+              body: JSON.stringify(initialize),
+              headers: { ...baseHeaders, "x-caller": caller },
+              method: "POST",
+            })
+          );
+
+        const statuses = yield* Effect.forEach(["a", "a", "a", "b"], (caller) =>
+          open(caller).pipe(
+            Effect.tap((response) => Effect.promise(() => response.text())),
+            Effect.map((response) => response.status)
+          )
+        );
+
+        expect(statuses).toEqual([200, 200, 429, 200]);
+        expect(yield* mcp.sessionCount).toBe(3);
+      })
   );
 });
