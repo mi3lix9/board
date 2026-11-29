@@ -33,10 +33,6 @@ const THREAD_PAGE_LIMIT = 50;
 export const channelUri = (path: string) =>
   `${CHANNEL_PREFIX}${encodeURI(path)}`;
 
-export const threadUri = (id: string) => `${THREAD_PREFIX}${id}`;
-
-export const taskUri = (id: string) => `${TASK_PREFIX}${id}`;
-
 export const resourceTemplates: readonly McpResourceTemplate[] = [
   {
     description:

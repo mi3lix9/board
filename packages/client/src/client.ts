@@ -180,6 +180,7 @@ export const make = (options: ClientOptions) =>
           )
           .pipe(Effect.flatMap(checked))
       ).pipe(
+        Stream.decodeText(),
         sseFrames,
         Stream.filter((frame) => frame.id !== undefined),
         Stream.mapEffect((frame) => decodeEvent(frame.data))

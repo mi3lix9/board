@@ -15,6 +15,7 @@ import {
   TestApp,
 } from "./harness.ts";
 import {
+  Page,
   connect,
   headOf,
   notifications,
@@ -24,11 +25,6 @@ import {
 } from "./mcp-client.ts";
 
 const Posted = Schema.Struct({ id: Schema.String, text: Schema.String });
-
-const Page = Schema.Struct({
-  cursor: Schema.String,
-  events: Schema.Array(Schema.Struct({ type: Schema.String })),
-});
 
 const Thread = Schema.Struct({
   replies: Schema.Array(Schema.Struct({ text: Schema.String })),

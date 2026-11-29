@@ -1,5 +1,6 @@
 import { BoardEventSchema } from "@mighty-board/board";
 import type { BoardEvent } from "@mighty-board/board";
+import { sseFrames } from "@mighty-board/client/sse";
 import { DateTime, Effect, Layer, Schema, Stream } from "effect";
 import {
   FetchHttpClient,
@@ -11,7 +12,6 @@ import {
 import { BoardClient, BoardClientError } from "../board-client.ts";
 import type { ApiToken, BoardClientService, MeValue } from "../board-client.ts";
 import { RemoteOperations, rpcOperations } from "./operations.ts";
-import { sseFrames } from "./sse.ts";
 
 const SessionSchema = Schema.Struct({
   user: Schema.Struct({

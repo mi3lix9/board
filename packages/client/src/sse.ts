@@ -51,9 +51,10 @@ const feed = (
   return [pending, []];
 };
 
-export const sseFrames = <E, R>(bytes: Stream.Stream<Uint8Array, E, R>) =>
-  bytes.pipe(
-    Stream.decodeText(),
+export const sseFrames = <E, R>(
+  text: Stream.Stream<string, E, R>
+): Stream.Stream<SseFrame, E, R> =>
+  text.pipe(
     Stream.splitLines,
     Stream.mapAccum(() => empty, feed)
   );

@@ -8,7 +8,7 @@ import { Duration, Effect, Queue, Schema } from "effect";
 
 import { serveApp } from "./harness.ts";
 
-const Page = Schema.Struct({
+export const Page = Schema.Struct({
   cursor: Schema.String,
   events: Schema.Array(Schema.Struct({ type: Schema.String })),
 });

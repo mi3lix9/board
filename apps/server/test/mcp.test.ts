@@ -1,7 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { boardContracts } from "@mighty-board/board";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import {
   CallToolResultSchema,
   CreateTaskResultSchema,
@@ -10,32 +9,11 @@ import { Effect, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 
 import { TestApp, newPerson, serveApp, uniqueChannel } from "./harness.ts";
+import { Page, connect } from "./mcp-client.ts";
 
 const Posted = Schema.Struct({ id: Schema.String, text: Schema.String });
 
 const Thread = Schema.Struct({ root: Posted });
-
-const Page = Schema.Struct({
-  cursor: Schema.String,
-  events: Schema.Array(Schema.Struct({ type: Schema.String })),
-});
-
-const connect = Effect.fnUntraced(function* connect(token: string) {
-  const base = yield* serveApp;
-  const client = new Client({ name: "test-agent", version: "0.0.0" });
-
-  const transport = new StreamableHTTPClientTransport(new URL(`${base}/mcp`), {
-    requestInit: { headers: { authorization: `Bearer ${token}` } },
-  });
-
-  yield* Effect.addFinalizer(() =>
-    Effect.promise(() => client.close().catch(() => {}))
-  );
-
-  yield* Effect.promise(() => client.connect(transport));
-
-  return client;
-});
 
 const callTool = <S extends Schema.Top>(
   client: Client,
