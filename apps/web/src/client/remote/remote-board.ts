@@ -165,7 +165,10 @@ export const makeRemoteClient = Effect.gen(function* makeRemote() {
     me: session,
     mode: "remote",
     platformSignIn: ({ callbackURL, providerId }) =>
-      postJson("/api/auth/sign-in/oauth2", { callbackURL, providerId }).pipe(
+      postJson("/api/auth/sign-in/social", {
+        callbackURL,
+        provider: providerId,
+      }).pipe(
         Effect.flatMap(HttpClientResponse.schemaBodyJson(PlatformRedirect)),
         Effect.map((answer) => answer.url),
         Effect.mapError(transport("Starting the platform sign-in"))
