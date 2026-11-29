@@ -176,6 +176,9 @@ describe("consumer cursors and the external index", () => {
   );
 });
 
+const wellFormed = (value: string): string =>
+  new TextDecoder().decode(new TextEncoder().encode(value));
+
 describe("webhook signatures", () => {
   it.effect.prop(
     "a signature verifies for its own body and fails for any mutated body or secret",
@@ -202,7 +205,7 @@ describe("webhook signatures", () => {
           yield* verifyWebhookSignature(secret, `${body}.`, signature)
         ).toBe(false);
 
-        if (other !== secret) {
+        if (wellFormed(other) !== wellFormed(secret)) {
           expect(yield* verifyWebhookSignature(other, body, signature)).toBe(
             false
           );

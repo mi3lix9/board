@@ -1,4 +1,4 @@
-import { Clock, Context, Effect, Layer, Stream } from "effect";
+import { Clock, Context, Effect, Layer, Ref, Semaphore, Stream } from "effect";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Base64Url from "effect/encoding/Base64Url";
@@ -58,7 +58,7 @@ import type {
   TaskStateName,
   WebhookFilter,
 } from "./schema.ts";
-import { emptyState } from "./state.ts";
+import { cloneState, emptyState } from "./state.ts";
 import type { BoardState, MessageState, TaskState } from "./state.ts";
 import { foldLogInto, transactorFor, parseCursor } from "./transaction.ts";
 import type { Tx } from "./transaction.ts";
@@ -1493,13 +1493,26 @@ const make = (options: BoardOptions) =>
         }
       });
 
-    const stateAt = (after: bigint) =>
-      Effect.gen(function* buildStateAt() {
-        const state = emptyState();
-        yield* foldLogInto(log, state, after);
+    const replay = yield* Ref.make<BoardState>(emptyState());
+    const replayLock = yield* Semaphore.make(1);
 
-        return state;
-      });
+    const stateAt = (after: bigint) =>
+      replayLock.withPermits(1)(
+        Effect.gen(function* buildStateAt() {
+          const base = yield* Ref.get(replay);
+
+          if (base.head > after) {
+            const fresh = emptyState();
+            yield* foldLogInto(log, fresh, after);
+
+            return fresh;
+          }
+
+          yield* foldLogInto(log, base, after);
+
+          return cloneState(base);
+        })
+      );
 
     const events = (caller: Actor, input: EventsInput = {}) =>
       Effect.gen(function* readEvents() {
