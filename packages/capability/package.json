@@ -68,6 +68,11 @@
       "types": "./src/to-web-mcp.ts",
       "import": "./dist/to-web-mcp.js",
       "default": "./dist/to-web-mcp.js"
+    },
+    "./mcp-server": {
+      "types": "./src/to-mcp-server.ts",
+      "import": "./dist/to-mcp-server.js",
+      "default": "./dist/to-mcp-server.js"
     }
   },
   "scripts": {
@@ -80,7 +85,9 @@
     "pretest": "test -n \"$TURBO_HASH\" || bun run --silent build"
   },
   "dependencies": {
-    "effect": "4.1.4"
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "effect": "4.1.4",
+    "zod": "4.6.5"
   },
   "devDependencies": {
     "@effect/platform-bun": "4.1.4",

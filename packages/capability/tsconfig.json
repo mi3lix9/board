@@ -5,6 +5,10 @@
       {
         "name": "@effect/language-service",
         "allowedUnstableApis": [
+          "effect/http/Mime",
+          "effect/encoding/Yaml",
+          "effect/crypto/SecureRandom",
+          "effect/crypto/Digest",
           "@effect/platform-bun/BunHttpClient",
           "@effect/platform-bun/BunHttpServer",
           "@effect/platform-bun/BunServices",
