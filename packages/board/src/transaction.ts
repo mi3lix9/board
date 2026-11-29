@@ -1,4 +1,4 @@
-import { Clock, Effect, Ref, Semaphore } from "effect";
+import { Clock, Effect, Exit, Ref, Semaphore } from "effect";
 
 import { InvalidCursor } from "./errors.ts";
 import type { BoardError } from "./errors.ts";
@@ -124,30 +124,38 @@ export const transactorFor = (
           state,
         };
 
-        const outcome = yield* Effect.exit(body(tx));
+        const result = yield* body(tx).pipe(
+          Effect.onError(() => Ref.set(cache, null))
+        );
 
-        if (pending.length > 0) {
-          const landed = yield* Effect.isSuccess(
-            log.append(pending, startHead)
-          );
-
-          if (!landed) {
-            yield* Ref.set(cache, null);
-
-            if (count >= MAX_ATTEMPTS) {
-              return yield* Effect.die(
-                new HeadMismatch({
-                  actual: yield* log.head,
-                  expected: startHead,
-                })
-              );
-            }
-
-            return yield* attempt(caller, body, count + 1);
-          }
+        if (pending.length === 0) {
+          return result;
         }
 
-        return yield* outcome;
+        const landed = yield* Effect.isSuccess(
+          log.append(pending, startHead)
+        ).pipe(
+          Effect.onExit((exit) =>
+            Exit.isSuccess(exit) && exit.value
+              ? Effect.void
+              : Ref.set(cache, null)
+          )
+        );
+
+        if (landed) {
+          return result;
+        }
+
+        if (count >= MAX_ATTEMPTS) {
+          return yield* Effect.die(
+            new HeadMismatch({
+              actual: yield* log.head,
+              expected: startHead,
+            })
+          );
+        }
+
+        return yield* attempt(caller, body, count + 1);
       });
 
     const transact = <A>(

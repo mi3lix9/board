@@ -309,11 +309,11 @@ await test("a bounded reader requires its own input or a real ancestor edge", (c
   context.after(() => {
     rmSync(root, { recursive: true, force: true });
   });
-  const source = "packages/core/test/cafe-people.test.ts";
-  const data = ".brain/data/cafe/people.json";
+  const source = "apps/server/src/board-skill.ts";
+  const data = "skills/board/probe.json";
 
-  mkdirSync(path.join(root, "packages/core/test"), { recursive: true });
-  mkdirSync(path.join(root, ".brain/data/cafe"), { recursive: true });
+  mkdirSync(path.join(root, "apps/server/src"), { recursive: true });
+  mkdirSync(path.join(root, "skills/board"), { recursive: true });
   writeFileSync(
     path.join(root, source),
     'import { readFileSync } from "node:fs"; export const value = readFileSync(process.argv[2]);'
@@ -321,7 +321,7 @@ await test("a bounded reader requires its own input or a real ancestor edge", (c
   writeFileSync(path.join(root, data), "[]");
   writeFileSync(
     path.join(root, "packages/probe/test/main.test.ts"),
-    'import "../../core/test/cafe-people.test.js";'
+    'import "../../../apps/server/src/board-skill.js";'
   );
 
   const own = {
@@ -387,7 +387,7 @@ await test("a bounded reader requires its own input or a real ancestor edge", (c
   const throughOutput = {
     tasks: [
       ...without.map((task) => ({ ...task, dependencies: [ancestor.taskId] })),
-      { ...ancestor, inputs: {}, outputs: [".brain/data/cafe/**"] },
+      { ...ancestor, inputs: {}, outputs: ["skills/board/**"] },
     ],
   };
 
@@ -669,18 +669,18 @@ await test("generated imports need an untracked path, ancestor output and declar
   context.after(() => {
     rmSync(root, { recursive: true, force: true });
   });
-  const source = "apps/web/test/reader-worker-first-head.test.ts";
-  const generated = "apps/web/dist/server/fetch.js";
+  const source = "apps/server/src/board-skill.ts";
+  const generated = "skills/board/generated.js";
   mkdirSync(path.dirname(path.join(root, source)), { recursive: true });
   mkdirSync(path.dirname(path.join(root, generated)), { recursive: true });
   writeFileSync(
     path.join(root, source),
-    'export const value = import(new URL("../dist/server/fetch.js", import.meta.url).href);'
+    'export const value = import(new URL("../../../skills/board/generated.js", import.meta.url).href);'
   );
 
   writeFileSync(
     path.join(root, "packages/probe/test/main.test.ts"),
-    'import "../../../apps/web/test/reader-worker-first-head.test.js";'
+    'import "../../../apps/server/src/board-skill.js";'
   );
 
   const producer = {
@@ -688,7 +688,7 @@ await test("generated imports need an untracked path, ancestor output and declar
     directory: "",
     command: "<NONEXISTENT>",
     dependencies: [],
-    outputs: ["apps/web/dist/**"],
+    outputs: ["skills/board/**"],
     inputs: {},
     resolvedTaskDefinition: { inputs: [] },
   };
@@ -726,7 +726,7 @@ await test("generated imports need an untracked path, ancestor output and declar
   );
   writeFileSync(
     path.join(root, "packages/probe/test/main.test.ts"),
-    'export const value = import(new URL("../../../apps/web/dist/server/fetch.js", import.meta.url).href);'
+    'export const value = import(new URL("../../../skills/board/generated.js", import.meta.url).href);'
   );
   assert.ok(
     audit(root, { tasks: [...consumer, producer] }).failures.some((failure) =>
@@ -735,7 +735,7 @@ await test("generated imports need an untracked path, ancestor output and declar
   );
   writeFileSync(
     path.join(root, "packages/probe/test/main.test.ts"),
-    'import "../../../apps/web/test/reader-worker-first-head.test.js";'
+    'import "../../../apps/server/src/board-skill.js";'
   );
   execFileSync("git", ["add", "--", generated], { cwd: root });
   assert.ok(

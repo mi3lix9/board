@@ -443,6 +443,12 @@ describe("needs validation", () => {
         });
 
         expect(waiting.claim).toBeNull();
+        const headBefore = yield* board.inspect((state) => state.head);
+
+        const messagesBefore = yield* board.inspect(
+          (state) => state.messages.size
+        );
+
         expect(
           yield* outcome(
             board.taskCreate(ada, {
@@ -453,6 +459,10 @@ describe("needs validation", () => {
             })
           )
         ).toBe("task_waiting");
+        expect(yield* board.inspect((state) => state.head)).toBe(headBefore);
+        expect(yield* board.inspect((state) => state.messages.size)).toBe(
+          messagesBefore
+        );
       }).pipe(withBoard())
   );
 
