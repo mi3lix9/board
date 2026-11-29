@@ -1,0 +1,18 @@
+{
+  "token": "fixture",
+  "team_id": "T0001",
+  "api_app_id": "A0001",
+  "type": "event_callback",
+  "event_id": "Ev005",
+  "event_time": 1727000000,
+  "event": {
+    "type": "message",
+    "subtype": "bot_message",
+    "channel": "C0123",
+    "bot_id": "B999",
+    "user": "U999",
+    "text": "*claude via ada*\n\nhello",
+    "ts": "1727000030.000500",
+    "event_ts": "1727000030.000500"
+  }
+}

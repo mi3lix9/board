@@ -1,0 +1,15 @@
+{
+  "action": "update",
+  "type": "Project",
+  "actor": {
+    "id": "u-ada",
+    "name": "Ada"
+  },
+  "createdAt": "2024-09-22T10:13:20.000Z",
+  "data": {
+    "id": "p-1"
+  },
+  "url": "https://linear.app/acme/issue/ENG-1",
+  "webhookTimestamp": 1727000000000,
+  "webhookId": "wh-updateProject"
+}

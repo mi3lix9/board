@@ -1,0 +1,20 @@
+{
+  "token": "fixture",
+  "team_id": "T0001",
+  "api_app_id": "A0001",
+  "type": "event_callback",
+  "event_id": "Ev007",
+  "event_time": 1727000000,
+  "event": {
+    "type": "reaction_added",
+    "user": "U111",
+    "reaction": "white_check_mark",
+    "item": {
+      "type": "message",
+      "channel": "C0123",
+      "ts": "1727000000.000100"
+    },
+    "item_user": "U222",
+    "event_ts": "1727000050.000700"
+  }
+}

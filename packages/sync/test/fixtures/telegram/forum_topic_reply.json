@@ -1,0 +1,28 @@
+{
+  "update_id": 5004,
+  "message": {
+    "message_id": 24,
+    "message_thread_id": 7,
+    "is_topic_message": true,
+    "from": {
+      "id": 1001,
+      "is_bot": false,
+      "first_name": "Ada",
+      "last_name": "L",
+      "username": "ada"
+    },
+    "chat": {
+      "id": -1001234,
+      "title": "Eng",
+      "type": "supergroup",
+      "is_forum": true
+    },
+    "date": 1727000030,
+    "text": "reply in topic",
+    "reply_to_message": {
+      "message_id": 22,
+      "message_thread_id": 7,
+      "date": 1727000020
+    }
+  }
+}

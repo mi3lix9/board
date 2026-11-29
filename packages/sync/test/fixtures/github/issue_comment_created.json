@@ -1,0 +1,27 @@
+{
+  "action": "created",
+  "repository": {
+    "full_name": "acme/web"
+  },
+  "sender": {
+    "login": "ada",
+    "type": "User"
+  },
+  "issue": {
+    "number": 42,
+    "title": "Crash on save",
+    "user": {
+      "login": "ada"
+    }
+  },
+  "comment": {
+    "id": 9001,
+    "body": "Reproduced",
+    "user": {
+      "login": "bob",
+      "type": "User"
+    },
+    "created_at": "2024-09-22T10:14:00Z",
+    "updated_at": "2024-09-22T10:14:00Z"
+  }
+}

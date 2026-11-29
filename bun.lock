@@ -192,6 +192,19 @@
         "vitest": "5.1.0",
       },
     },
+    "packages/sync": {
+      "name": "@mighty-board/sync",
+      "version": "0.1.0",
+      "dependencies": {
+        "effect": "4.1.4",
+      },
+      "devDependencies": {
+        "@effect/vitest": "4.1.4",
+        "@types/node": "24.19.2",
+        "typescript": "7.0.2",
+        "vitest": "5.1.0",
+      },
+    },
     "packages/turbo-cache": {
       "name": "@mighty-board/turbo-cache",
       "version": "0.1.0",
@@ -475,6 +488,8 @@
     "@mighty-board/flags": ["@mighty-board/flags@workspace:packages/flags"],
 
     "@mighty-board/infra": ["@mighty-board/infra@workspace:apps/infra"],
+
+    "@mighty-board/sync": ["@mighty-board/sync@workspace:packages/sync"],
 
     "@mighty-board/turbo-cache": ["@mighty-board/turbo-cache@workspace:packages/turbo-cache"],
 
