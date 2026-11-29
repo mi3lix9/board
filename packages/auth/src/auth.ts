@@ -13,6 +13,7 @@ import { AuthConfig } from "./auth-config.js";
 import type { AuthSettings } from "./auth-config.js";
 import { AuthStartupError } from "./auth-startup-error.js";
 import { decideSignup } from "./signup.js";
+import type { Candidate } from "./signup.js";
 
 export const BOARD_SCOPE = "board";
 
@@ -50,7 +51,7 @@ const makeDatabase = (settings: AuthSettings) =>
   });
 
 export interface PersonHooks {
-  readonly admit: (email: string) => Promise<string | undefined>;
+  readonly admit: (candidate: Candidate) => Promise<string | undefined>;
   readonly created: () => Promise<void>;
 }
 
@@ -64,13 +65,25 @@ const makeOptions = (settings: AuthSettings, hooks: PersonHooks) =>
             await hooks.created();
           },
           // @effect-diagnostics-next-line asyncFunction:off -- Better Auth's databaseHooks are Promise-returning callbacks.
-          before: async (user: { readonly email: string }) => {
-            const refusal = await hooks.admit(user.email);
+          before: async (user: {
+            readonly email: string;
+            readonly emailVerified?: boolean | null | undefined;
+          }) => {
+            const refusal = await hooks.admit({
+              email: user.email,
+              emailVerified: user.emailVerified === true,
+            });
 
             if (refusal !== undefined) {
               // oxlint-disable-next-line only-throw-error -- Better Auth turns a thrown APIError into the HTTP refusal.
               throw new APIError("FORBIDDEN", { message: refusal });
             }
+          },
+        },
+        update: {
+          // @effect-diagnostics-next-line asyncFunction:off -- Better Auth's databaseHooks are Promise-returning callbacks.
+          after: async () => {
+            await hooks.created();
           },
         },
       },
@@ -165,11 +178,11 @@ export class Auth extends Context.Service<
       );
 
       const instance = makeInstance(settings, database, {
-        admit: (email) =>
+        admit: (candidate) =>
           runPromise(
             countPeople.pipe(
               Effect.map((people) =>
-                decideSignup(settings.signup, email, people)
+                decideSignup(settings.signup, candidate, people)
               ),
               Effect.map((decision) =>
                 decision.allowed ? undefined : decision.reason

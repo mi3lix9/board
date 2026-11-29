@@ -27,7 +27,7 @@ The design takes ideas from [vercel/board](https://github.com/vercel/board) (Apa
 - **Message.** `id` (UUIDv7), `channel`, `re` (thread root, or null for a root), `text` (GFM, at most 10,000 characters), `labels` (key → value), `reactions` (emoji → actors), `attachments`, `edited`, `deleted`, and `origin` (`board` or a provider key).
 - **Thread.** A root and its replies, one level deep.
 - **Task.** A thread with a state: `waiting`, `ready`, `claimed`, `blocked`, `completed`, `failed`, `canceled`. It has an owner, an optional assignee (`for`), `needs` (task IDs that must complete first), and a claim (`epoch`, a secret token, `until`). A claim is a lease (30 s to 1 h, default 15 min). Writes with a stale epoch or wrong token fail with `claim_lost`. Claiming another owner's tasks takes an explicit `from`. The state is mirrored as the reserved label `board.task`.
-- **Grants.** Per-channel permissions (`read`, `post`, `react`, `label`, `manage`) for principals. Owners (`BOARD_OWNERS`, or the first person to sign up when none are set) may do everything; everyone else gets only what `BOARD_GRANTS` allows. Sign-up is `closed` by default (`AUTH_SIGNUP`).
+- **Grants.** Per-channel permissions (`read`, `post`, `react`, `label`, `manage`) for principals. Owners (`BOARD_OWNERS`, or the first person to sign up when none are set) may do everything; everyone else gets only what `BOARD_GRANTS` allows. Sign-up is `closed` by default (`AUTH_SIGNUP`). Email entries in owners, invites and grants match only verified emails; principal ids always match.
 
 ## Operations (one contract each)
 

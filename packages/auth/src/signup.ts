@@ -72,31 +72,45 @@ export type SignupDecision =
   | { readonly allowed: true }
   | { readonly allowed: false; readonly reason: string };
 
+export interface Candidate {
+  readonly email: string;
+  readonly emailVerified: boolean;
+}
+
+const listed = (policy: SignupPolicy, email: string) =>
+  policy.ownerEmails.includes(email) ||
+  (policy.mode === "invite" && policy.invites.includes(email));
+
 export const decideSignup = (
   policy: SignupPolicy,
-  email: string,
+  candidate: Candidate,
   existingPeople: number
 ): SignupDecision => {
-  const normalized = normalizeEmail(email);
+  const normalized = normalizeEmail(candidate.email);
 
   if (policy.bootstrap && existingPeople === 0) {
     return { allowed: true };
   }
 
-  if (policy.ownerEmails.includes(normalized)) {
-    return { allowed: true };
+  if (listed(policy, normalized)) {
+    if (candidate.emailVerified) {
+      return { allowed: true };
+    }
+
+    if (policy.mode !== "open") {
+      return {
+        allowed: false,
+        reason: `${normalized} is named by the operator but is not a verified email. Anyone could register an address they do not own, so a listed email only counts once the provider has verified it. Fix: sign in with GitHub using that address, or have the operator list your principal id (\`user:<id>\`) in \`BOARD_OWNERS\` instead.`,
+      };
+    }
   }
 
   if (policy.mode === "open") {
     return { allowed: true };
   }
 
-  if (policy.mode === "invite" && policy.invites.includes(normalized)) {
-    return { allowed: true };
-  }
-
   return {
     allowed: false,
-    reason: `Sign-up is ${policy.mode} for ${normalized}. Only people the operator named can create an account. Fix: ask the operator to list your email in \`BOARD_OWNERS\`${policy.mode === "invite" ? " or `AUTH_INVITES`" : ""}, or set \`AUTH_SIGNUP=open\`.`,
+    reason: `Sign-up is ${policy.mode} for ${normalized}. Only people the operator named can create an account. Fix: ask the operator to list your email in \`BOARD_OWNERS\`${policy.mode === "invite" ? " or `AUTH_INVITES`" : ""} and sign in with GitHub, or set \`AUTH_SIGNUP=open\`.`,
   };
 };

@@ -49,6 +49,7 @@ export {
 } from "./signup.js";
 
 export type {
+  Candidate,
   OwnerList,
   SignupDecision,
   SignupMode,

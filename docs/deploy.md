@@ -25,10 +25,10 @@ Both the Compose quick-start and the Docker target pass these variables from the
 
 Who gets in (read by the server; production defaults to `closed`):
 
-- `AUTH_SIGNUP`: `closed` (default) admits only emails in `BOARD_OWNERS`, plus the very first person when `BOARD_OWNERS` is empty. `invite` also admits emails in `AUTH_INVITES`. `open` admits anyone. Dev mode (`MIGHTY_BOARD_DEV=1`) defaults to `open`.
-- `BOARD_OWNERS`: comma separated principal ids (`user:<id>`), emails of people who have signed up, or `*`. Owners can do everything: create channels, link integrations, register webhooks. With no owners configured, the first person to sign up becomes the only owner (bootstrap), so sign up yourself before you expose the board, or set `BOARD_OWNERS`.
+- `AUTH_SIGNUP`: `closed` (default) admits only verified emails in `BOARD_OWNERS`, plus the very first person when `BOARD_OWNERS` is empty. `invite` also admits verified emails in `AUTH_INVITES`. `open` admits anyone. Dev mode (`MIGHTY_BOARD_DEV=1`) defaults to `open`.
+- `BOARD_OWNERS`: comma separated principal ids (`user:<id>`), emails, or `*`. Owners can do everything: create channels, link integrations, register webhooks. Principal ids always work. An email counts only for a verified address: email and password sign-up does not verify anything, so anyone could register an address they do not own and be taken for that person. Today an address is verified when the person signs in with GitHub (`GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`) and GitHub vouches for it; the board has no email sender, so there is no verification mail. Prefer principal ids. With no owners configured, the first person to sign up becomes the only owner (bootstrap), whoever reaches the sign-up form first, so sign up yourself before you expose the board. To move to ids, bootstrap, read your principal id from the `me` operation (`POST /api/v1/me`), then set `BOARD_OWNERS=user:<id>`; once any owner is configured the bootstrap is off.
 - `BOARD_GRANTS`: per-channel permissions for everyone else, `pattern=principal,principal:perm+perm` joined by `;`, for example `eng/=user:abc,bob@example.com:read+post;docs/=*:read`, or a JSON array of `{channels, principals, can}`. A pattern is `*`, a prefix ending in `/`, or an exact channel. Permissions are `read`, `post`, `react`, `label`, `manage`. Channels a person cannot read answer as not found.
-- `AUTH_INVITES`: comma separated emails admitted under `invite`.
+- `AUTH_INVITES`: comma separated emails admitted under `invite`, only once verified (GitHub sign-in). Emails in `BOARD_GRANTS` follow the same rule: they match only verified people; use principal ids for the rest.
 - `ATTACHMENTS`: `r2` or `local`; the Docker target defaults to `r2`.
 
 Integrations stay off until configured. Set the provider's secrets and its channel map, then register the webhook URL `PUBLIC_URL/api/v1/integrations/<provider>/webhook` with the provider:
@@ -64,7 +64,7 @@ What it creates (15 resources in the offline plan with `ATTACHMENTS=local`):
 - A Rivet pool of one node that loads `BoardLogRivet` from `apps/infra/src/rivet-node.ts`, the board log Domain model.
 - Postgres 17 with the `PostgresData` volume, for Better Auth. `DATABASE_URL` is built from a generated password.
 - The gateway: the `apps/server/Dockerfile` image as a swarm service with `BOARD_LOG=rivet`, joined to the control plane's network, port `GATEWAY_PORT` (default 80) published.
-- An R2 bucket `Attachments` unless `ATTACHMENTS=local`; the gateway gets `R2_BUCKET`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` (export the last three, an R2 S3 API token, before deploying). With `ATTACHMENTS=local` an `AttachmentsData` volume is mounted at `/var/lib/mighty-board/attachments`.
+- An R2 bucket `Attachments` unless `ATTACHMENTS=local`; the gateway gets `R2_BUCKET`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` (export the last three, an R2 S3 API token, before deploying). With `ATTACHMENTS=local` an `AttachmentsData` volume is mounted at `/app/data/attachments`, a directory the image creates owned by the unprivileged `bun` user.
 
 The Turbo remote cache stays in the base stack (`bun run infra:plan`).
 

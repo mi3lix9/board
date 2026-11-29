@@ -125,7 +125,9 @@ export const transactorFor = (
         };
 
         const result = yield* body(tx).pipe(
-          Effect.onError(() => Ref.set(cache, null))
+          Effect.onError(() =>
+            pending.length > 0 ? Ref.set(cache, null) : Effect.void
+          )
         );
 
         if (pending.length === 0) {

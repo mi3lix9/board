@@ -1,7 +1,8 @@
 import { describe, expect, it } from "@effect/vitest";
-import { signupPolicyOf } from "@mighty-board/auth";
-import { Effect, Schema } from "effect";
+import { Auth, signupPolicyOf } from "@mighty-board/auth";
+import { Effect, Exit, Schema } from "effect";
 
+import { createPerson } from "../src/dev.ts";
 import {
   PUBLIC_URL,
   TestApp,
@@ -55,19 +56,133 @@ const registerPerson = (email: string) =>
     return response.status;
   });
 
+const authContext = Effect.gen(function* readAuthContext() {
+  const { instance } = yield* Auth;
+
+  return yield* Effect.promise(() => instance.$context);
+});
+
+const verifyEmail = (email: string) =>
+  Effect.gen(function* markVerified() {
+    const context = yield* authContext;
+
+    const found = yield* Effect.promise(() =>
+      context.internalAdapter.findUserByEmail(email)
+    );
+
+    const person =
+      found ?? (yield* Effect.die(`no person registered as ${email}`));
+
+    yield* Effect.promise(() =>
+      context.internalAdapter.updateUser(person.user.id, {
+        emailVerified: true,
+      })
+    );
+  });
+
+const createVerified = (email: string) =>
+  Effect.gen(function* createVerifiedPerson() {
+    const context = yield* authContext;
+
+    return yield* Effect.exit(
+      Effect.promise(() =>
+        context.internalAdapter.createUser(
+          {
+            email,
+            emailVerified: true,
+            name: email.split("@")[0] ?? email,
+          },
+          { method: "oauth", oauth: { providerId: "github" } }
+        )
+      )
+    );
+  });
+
 describe("sign-up and access", () => {
   it.layer(TestApp.layerRestricted(closedWithOwner("boss@board.test")))(
     "closed sign-up with a configured owner",
     (test) => {
-      test.effect("refuses a stranger and admits the owner's email", () =>
-        Effect.gen(function* closed() {
-          expect(yield* signUpStatus("stranger@board.test")).toBe(403);
-          expect(yield* registerPerson("boss@board.test")).toBe(200);
-          expect(yield* signUpStatus("other@board.test")).toBe(403);
-        })
+      test.effect(
+        "refuses a stranger and an unverified owner email, and admits the verified owner email",
+        () =>
+          Effect.gen(function* closed() {
+            expect(yield* signUpStatus("stranger@board.test")).toBe(403);
+            expect(yield* registerPerson("boss@board.test")).toBe(403);
+            expect(
+              Exit.isSuccess(yield* createVerified("boss@board.test"))
+            ).toBe(true);
+            expect(yield* signUpStatus("other@board.test")).toBe(403);
+          })
       );
     }
   );
+
+  it.layer(
+    TestApp.layerRestricted({
+      access: {
+        bootstrap: false,
+        grants: "",
+        ownerEmails: ["boss@board.test"],
+        ownerIds: [],
+      },
+      signup: signupPolicyOf({
+        invites: "guest@board.test",
+        mode: "invite",
+        owners: "boss@board.test",
+      }),
+    })
+  )("invite sign-up", (test) => {
+    test.effect("admits an invited email only once it is verified", () =>
+      Effect.gen(function* invited() {
+        expect(yield* registerPerson("guest@board.test")).toBe(403);
+        expect(Exit.isSuccess(yield* createVerified("guest@board.test"))).toBe(
+          true
+        );
+        expect(yield* registerPerson("uninvited@board.test")).toBe(403);
+      })
+    );
+  });
+
+  it.layer(
+    TestApp.layerRestricted({
+      access: {
+        bootstrap: false,
+        grants: "",
+        ownerEmails: ["boss@board.test"],
+        ownerIds: [],
+      },
+      signup: signupPolicyOf({ mode: "open", owners: "boss@board.test" }),
+    })
+  )("an owner email claimed under open sign-up", (test) => {
+    test.effect("gives no owner rights until the email is verified", () =>
+      Effect.gen(function* claimed() {
+        const squatter = yield* createPerson(PUBLIC_URL, {
+          email: "boss@board.test",
+          name: "Squatter",
+          password: "password1234",
+        });
+
+        const hook = {
+          filter: {},
+          url: "https://hooks.example.test/in",
+        };
+
+        const before = yield* call("webhook_create", hook, {
+          token: squatter.token,
+        });
+
+        expect(before.status).toBe(403);
+
+        yield* verifyEmail("boss@board.test");
+
+        const after = yield* call("webhook_create", hook, {
+          token: squatter.token,
+        });
+
+        expect(after.status).toBe(200);
+      })
+    );
+  });
 
   it.layer(TestApp.layerRestricted(openWithBootstrap))(
     "bootstrap owner under open sign-up",
@@ -158,6 +273,7 @@ describe("sign-up and access", () => {
       Effect.gen(function* grants() {
         const founder = yield* newPerson("founder");
         yield* registerPerson("alice@board.test");
+        yield* verifyEmail("alice@board.test");
         const bob = yield* newPerson("bob");
 
         const alice = yield* Effect.gen(function* signIn() {

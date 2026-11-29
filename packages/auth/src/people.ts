@@ -42,7 +42,10 @@ export class People extends Context.Service<
           context.adapter.findMany({
             limit: 1,
             model: "user",
-            where: [{ field: "email", value: normalizeEmail(email) }],
+            where: [
+              { field: "email", value: normalizeEmail(email) },
+              { field: "emailVerified", value: true },
+            ],
           })
         ).pipe(Effect.flatMap(first));
 
