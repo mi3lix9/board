@@ -673,6 +673,7 @@ const step = (view: BoardView) =>
     Match.discriminatorsExhaustive("type")({
       "actor.seen": (event) => onActorSeen(view, event),
       "channel.created": (event) => withChannel(view, event.path, event.seq),
+      "consumer.advanced": () => view,
       "integration.linked": (event) => ({
         ...withChannel(view, event.channel, event.seq),
         links: {
@@ -735,6 +736,8 @@ const step = (view: BoardView) =>
       "task.renewed": (event) => onTaskRenewed(view, event),
       "task.reopened": (event) => onTaskReopened(view, event),
       "task.unblocked": (event) => onTaskUnblocked(view, event),
+      "webhook.created": () => view,
+      "webhook.deleted": () => view,
     })
   );
 

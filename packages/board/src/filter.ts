@@ -94,7 +94,12 @@ export const eventChannel = (
 };
 
 export const isBookkeeping = (event: BoardEvent): boolean =>
-  event.type === "task.renewed" || event.type === "actor.seen";
+  event.type === "task.renewed" ||
+  event.type === "actor.seen" ||
+  event.type === "consumer.advanced";
+
+export const isPrivate = (event: BoardEvent): boolean =>
+  event.type === "webhook.created" || event.type === "webhook.deleted";
 
 export const matchesEvent = (
   filter: EventFilter,

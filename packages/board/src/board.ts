@@ -26,6 +26,7 @@ import type { BoardError } from "./errors.ts";
 import {
   eventChannel,
   isBookkeeping,
+  isPrivate,
   matchesEvent,
   matchesMessage,
 } from "./filter.ts";
@@ -55,6 +56,7 @@ import type {
   Permission,
   Surface,
   TaskStateName,
+  WebhookFilter,
 } from "./schema.ts";
 import { emptyState } from "./state.ts";
 import type { BoardState, MessageState, TaskState } from "./state.ts";
@@ -223,6 +225,20 @@ export interface IntegrationLink {
   readonly provider: string;
 }
 
+export interface WebhookInput {
+  readonly filter?: WebhookFilter | undefined;
+  readonly secret?: string | undefined;
+  readonly url: string;
+}
+
+export interface WebhookView {
+  readonly by: Actor;
+  readonly createdAt: number;
+  readonly filter: WebhookFilter;
+  readonly id: string;
+  readonly url: string;
+}
+
 export interface BoardService {
   readonly channelCreate: (
     caller: Actor,
@@ -387,6 +403,27 @@ export interface BoardService {
     caller: Actor,
     input?: WaitInput
   ) => Effect.Effect<EventPage, BoardError>;
+  readonly webhookCreate: (
+    caller: Actor,
+    input: WebhookInput
+  ) => Effect.Effect<
+    { readonly id: string; readonly secret: string },
+    BoardError
+  >;
+  readonly webhookDelete: (
+    caller: Actor,
+    input: { readonly id: string }
+  ) => Effect.Effect<void, BoardError>;
+  readonly webhookList: (
+    caller: Actor
+  ) => Effect.Effect<readonly WebhookView[], BoardError>;
+  readonly canRead: (principal: string, channel: string) => boolean;
+  readonly consumerAdvance: (
+    consumer: string,
+    upTo: bigint
+  ) => Effect.Effect<void>;
+  readonly inspect: <A>(read: (state: BoardState) => A) => Effect.Effect<A>;
+  readonly tail: (after: bigint) => Stream.Stream<BoardEvent>;
 }
 
 const hasControlCharacter = (value: string): boolean => {
@@ -718,6 +755,50 @@ const view = (
     ? Effect.fail(messageDenied(id))
     : Effect.succeed(messageView(tx.state, message));
 };
+
+const validateWebhook = (input: WebhookInput) =>
+  Effect.gen(function* checkWebhook() {
+    const parsed = URL.canParse(input.url) ? new URL(input.url) : undefined;
+
+    if (
+      parsed === undefined ||
+      !["http:", "https:"].includes(parsed.protocol) ||
+      input.url.length > 2048
+    ) {
+      return yield* invalid(
+        `Webhook url "${input.url.slice(0, 80)}" is not an http or https URL. Fix: pass an absolute URL such as https://example.com/hooks/board.`
+      );
+    }
+
+    if (
+      input.secret !== undefined &&
+      (input.secret.length < 8 || input.secret.length > 256)
+    ) {
+      return yield* invalid(
+        "Webhook secret must be 8 to 256 characters. Fix: omit it to have the board generate one."
+      );
+    }
+
+    const { channel, labels, types } = input.filter ?? {};
+
+    if (channel !== undefined && channel !== "*") {
+      yield* validateChannel(channel.replace(/\/$/u, ""));
+    }
+
+    yield* validateLabels(labels);
+
+    if (
+      types !== undefined &&
+      (types.length > 40 ||
+        types.some((type) => !/^[a-z_]+\.[a-z_]+$/u.test(type)))
+    ) {
+      return yield* invalid(
+        'Webhook types must be event names such as "message.posted" (at most 40). Fix: list names from board_events.'
+      );
+    }
+
+    return yield* Effect.void;
+  });
 
 const make = (options: BoardOptions) =>
   Effect.gen(function* makeBoard() {
@@ -1294,6 +1375,82 @@ const make = (options: BoardOptions) =>
         })
       );
 
+    const webhookCreate = (caller: Actor, input: WebhookInput) =>
+      Effect.gen(function* createWebhook() {
+        yield* validateWebhook(input);
+        const generated = Base64Url.encode(yield* random.randomBytes(32));
+        const secret = input.secret ?? generated;
+        const webhook = yield* newId;
+
+        yield* transact(caller, (tx) =>
+          tx.emit("webhook.created", {
+            filter: input.filter ?? {},
+            secret,
+            url: input.url,
+            webhook,
+          })
+        );
+
+        return { id: webhook, secret };
+      });
+
+    const webhookList = (caller: Actor) =>
+      transact(caller, (tx) =>
+        Effect.succeed(
+          [...tx.state.webhooks.values()].flatMap((hook): WebhookView[] =>
+            hook.by.principal === caller.principal
+              ? [
+                  {
+                    by: hook.by,
+                    createdAt: hook.createdAt,
+                    filter: hook.filter,
+                    id: hook.id,
+                    url: hook.url,
+                  },
+                ]
+              : []
+          )
+        )
+      );
+
+    const webhookDelete = (caller: Actor, input: { readonly id: string }) =>
+      transact(caller, (tx) =>
+        Effect.gen(function* deleteWebhook() {
+          const hook = tx.state.webhooks.get(input.id);
+
+          if (hook === undefined) {
+            return yield* invalid(
+              `No webhook "${input.id}". Fix: list yours with webhook_list.`
+            );
+          }
+
+          if (hook.by.principal !== caller.principal) {
+            return yield* forbid("delete a webhook another person registered");
+          }
+
+          yield* tx.emit("webhook.deleted", { webhook: input.id });
+
+          return yield* Effect.void;
+        })
+      );
+
+    const consumerAdvance = (consumer: string, upTo: bigint) =>
+      transact(systemActor, (tx) =>
+        (tx.state.cursors.get(consumer) ?? 0n) >= upTo
+          ? Effect.void
+          : tx.emit("consumer.advanced", { consumer, upTo: upTo.toString() })
+      ).pipe(Effect.orDie);
+
+    const inspect = <A>(read: (state: BoardState) => A) =>
+      transact(systemActor, (tx) => Effect.sync(() => read(tx.state))).pipe(
+        Effect.orDie
+      );
+
+    const tail = (after: bigint) => log.subscribe(after);
+
+    const canRead = (principal: string, channel: string) =>
+      permits(policy, principal, channel, "read");
+
     const scanPage = (
       state: BoardState,
       caller: Actor,
@@ -1320,7 +1477,12 @@ const make = (options: BoardOptions) =>
             const visible =
               channel === undefined ? all : can(caller, channel, "read");
 
-            if (matches && visible && (all || !isBookkeeping(event))) {
+            if (
+              matches &&
+              visible &&
+              !isPrivate(event) &&
+              (all || !isBookkeeping(event))
+            ) {
               matched.push(event);
 
               if (matched.length >= limit) {
@@ -2135,7 +2297,14 @@ const make = (options: BoardOptions) =>
       taskUnblock,
       thread,
       threads,
+      tail,
       wait,
+      canRead,
+      consumerAdvance,
+      inspect,
+      webhookCreate,
+      webhookDelete,
+      webhookList,
     } satisfies BoardService;
   });
 

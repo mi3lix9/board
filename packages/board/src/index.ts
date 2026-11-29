@@ -28,6 +28,8 @@ export type {
   TaskListPage,
   ThreadListInput,
   WaitInput,
+  WebhookInput,
+  WebhookView,
 } from "./board.ts";
 
 export {
@@ -56,6 +58,7 @@ export type { BoardError, BoardErrorCode } from "./errors.ts";
 export {
   eventChannel,
   isBookkeeping,
+  isPrivate,
   isEmptyFilter,
   matchesEvent,
   matchesMessage,
@@ -102,6 +105,7 @@ export {
   MessageEditedEvent,
   MessagePostedEvent,
   MessageSyncedEvent,
+  ConsumerAdvancedEvent,
   PermissionSchema,
   ReactionAddedEvent,
   ReactionRemovedEvent,
@@ -121,6 +125,9 @@ export {
   TaskReopenedEvent,
   TaskStateNameSchema,
   TaskUnblockedEvent,
+  WebhookCreatedEvent,
+  WebhookDeletedEvent,
+  WebhookFilterSchema,
   actorId,
   channelPattern,
   displayActor,
@@ -141,9 +148,10 @@ export type {
   Permission,
   Surface,
   TaskStateName,
+  WebhookFilter,
 } from "./schema.ts";
 
-export { cloneState, emptyState, linkKey } from "./state.ts";
+export { cloneState, emptyState, externalKey, linkKey } from "./state.ts";
 
 export type {
   ActorState,
@@ -155,6 +163,7 @@ export type {
   TaskClaimState,
   TaskState,
   ThreadState,
+  WebhookState,
 } from "./state.ts";
 
 export { foldLogInto, parseCursor, transactorFor } from "./transaction.ts";
@@ -184,3 +193,15 @@ export { boardCapabilities } from "./capabilities.ts";
 export { boardContracts } from "./contracts.ts";
 
 export { CurrentActor } from "./current-actor.ts";
+
+export { Integrations } from "./integrations.ts";
+
+export type { IntegrationsService, ProviderInfo } from "./integrations.ts";
+
+export {
+  WEBHOOK_DELIVERY_HEADER,
+  WEBHOOK_EVENT_HEADER,
+  WEBHOOK_SIGNATURE_HEADER,
+  signWebhook,
+  verifyWebhookSignature,
+} from "./webhook-signature.ts";

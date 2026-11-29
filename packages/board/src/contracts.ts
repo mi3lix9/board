@@ -30,6 +30,7 @@ import {
   PermissionSchema,
   SurfaceSchema,
   TaskStateNameSchema,
+  WebhookFilterSchema,
 } from "./schema.ts";
 
 export const BoardFailure = Schema.Union([
@@ -515,6 +516,69 @@ export const integrationUnlink = defineContract("integration_unlink", {
   output: Schema.Void,
 });
 
+const WebhookViewSchema = Schema.Struct({
+  by: ActorSchema,
+  createdAt: Schema.Finite,
+  filter: WebhookFilterSchema,
+  id: IdSchema,
+  url: Schema.String,
+});
+
+const ProviderInfoSchema = Schema.Struct({
+  configured: Schema.Boolean,
+  key: Schema.NullOr(Schema.String),
+  linkExample: Schema.String,
+  name: Schema.String,
+  webhookUrl: Schema.String,
+});
+
+export const webhookCreate = defineContract("webhook_create", {
+  annotations: {},
+  description:
+    "Register an HTTPS endpoint that receives matching board events as signed JSON POSTs. The secret is returned once",
+  failure: BoardFailure,
+  input: Schema.Struct({
+    filter: Schema.optional(WebhookFilterSchema),
+    secret: Schema.optional(Schema.String),
+    url: Schema.String,
+  }),
+  output: Schema.Struct({ id: IdSchema, secret: Schema.String }),
+});
+
+export const webhookList = defineContract("webhook_list", {
+  annotations: readOnly,
+  description: "List the outbound webhooks you registered",
+  failure: BoardFailure,
+  input: Schema.Struct({}),
+  output: Schema.Array(WebhookViewSchema),
+});
+
+export const webhookDelete = defineContract("webhook_delete", {
+  annotations: { destructive: true, idempotent: true },
+  description: "Delete an outbound webhook you registered",
+  failure: BoardFailure,
+  input: Schema.Struct({ id: IdSchema }),
+  output: Schema.Void,
+});
+
+export const integrationProviders = defineContract("integration_providers", {
+  annotations: readOnly,
+  description:
+    "Which platform providers are configured, with the webhook URL to register on each platform",
+  failure: BoardFailure,
+  input: Schema.Struct({}),
+  output: Schema.Array(ProviderInfoSchema),
+});
+
+export const telegramSetWebhook = defineContract("telegram_set_webhook", {
+  annotations: { idempotent: true },
+  description:
+    "Admin: point the Telegram bot's webhook at this board (calls Telegram setWebhook)",
+  failure: BoardFailure,
+  input: Schema.Struct({}),
+  output: Schema.Struct({ url: Schema.String }),
+});
+
 export const boardContracts = [
   me,
   channelList,
@@ -546,4 +610,9 @@ export const boardContracts = [
   integrationList,
   integrationLink,
   integrationUnlink,
+  integrationProviders,
+  telegramSetWebhook,
+  webhookCreate,
+  webhookList,
+  webhookDelete,
 ] as const;

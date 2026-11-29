@@ -1,7 +1,12 @@
 import { BunHttpServer } from "@effect/platform-bun";
 import { PrincipalResolver, AuthRoutes } from "@mighty-board/auth";
 import type { Principal } from "@mighty-board/auth";
-import { Board, CurrentActor, boardCapabilities } from "@mighty-board/board";
+import {
+  Board,
+  CurrentActor,
+  Integrations,
+  boardCapabilities,
+} from "@mighty-board/board";
 import type { Actor, Surface } from "@mighty-board/board";
 import { toHttpApi, toRpc } from "@mighty-board/capability";
 import { toMcpServer } from "@mighty-board/capability/mcp-server";
@@ -13,6 +18,7 @@ import { RpcSerialization, RpcServer } from "effect/rpc";
 import { BOARD_SKILL_URI, loadBoardSkill } from "./board-skill.ts";
 import { envelope, errorResponse } from "./error-envelope.ts";
 import { eventsResponse, isEventsPath } from "./events.ts";
+import { Sync, webhookRoute } from "./integrations/sync.ts";
 import {
   MCP_INSTRUCTIONS,
   MCP_NAME,
@@ -89,6 +95,7 @@ const notFound = (pathname: string) =>
 export const composeApp = (options: AppOptions) =>
   Effect.gen(function* buildApp() {
     const board = yield* Board;
+    const sync = yield* Sync;
     const authRoutes = yield* AuthRoutes;
     const resolver = yield* PrincipalResolver;
     const files = yield* staticFiles(options.webDist);
@@ -131,6 +138,7 @@ export const composeApp = (options: AppOptions) =>
       )
     ).pipe(
       Layer.provide(Layer.succeed(Board, board)),
+      Layer.provide(Layer.succeed(Integrations, sync.integrations)),
       Layer.provide(BunHttpServer.layerHttpServices)
     );
 
@@ -160,7 +168,10 @@ export const composeApp = (options: AppOptions) =>
       skills: [{ files: skillFiles, uri: BOARD_SKILL_URI }],
       ...mcpExtensions,
       version: MCP_VERSION,
-    }).pipe(Effect.provideService(Board, board));
+    }).pipe(
+      Effect.provideService(Board, board),
+      Effect.provideService(Integrations, sync.integrations)
+    );
 
     const routed = (request: Request, actor: Actor) =>
       Effect.promise(() =>
@@ -202,6 +213,12 @@ export const composeApp = (options: AppOptions) =>
 
         if (isMcpPath(pathname)) {
           return yield* mcp.handle(request);
+        }
+
+        const hook = webhookRoute.exec(pathname)?.groups?.name;
+
+        if (hook !== undefined) {
+          return yield* sync.handleWebhook(hook, request);
         }
 
         if (pathname === OPENAPI_PATH) {

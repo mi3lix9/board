@@ -39,6 +39,7 @@ COPY --from=build /app/skills/board skills/board
 COPY --from=build /app/packages/capability packages/capability
 COPY --from=build /app/packages/database packages/database
 COPY --from=build /app/packages/client packages/client
+COPY --from=build /app/packages/sync packages/sync
 USER bun
 EXPOSE 4100
 CMD ["bun", "apps/server/src/main.ts"]
