@@ -15,6 +15,14 @@ import { HttpRouter, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { RpcSerialization, RpcServer } from "effect/rpc";
 
+import {
+  isAttachmentsPath,
+  // oxlint-disable-next-line anti-slop-effect/no-service-constructor-imports -- The attachment store is chosen from Config inside this composition root, so a Layer would force the same wiring into main.ts and every test harness.
+  makeAttachmentRoutes,
+  withAttachmentPaths,
+} from "./attachments/routes.ts";
+import { attachmentStoreFromConfig } from "./attachments/settings.ts";
+import { AttachmentStore } from "./attachments/store.ts";
 import { BOARD_SKILL_URI, loadBoardSkill } from "./board-skill.ts";
 import { envelope, errorResponse } from "./error-envelope.ts";
 import { eventsResponse, isEventsPath } from "./events.ts";
@@ -24,6 +32,7 @@ import {
   MCP_NAME,
   MCP_VERSION,
   mcpExtensions,
+  mcpSessionSettings,
 } from "./mcp-options.ts";
 import { boardResources } from "./mcp-resources.ts";
 import { mcpBoardCapabilities } from "./mcp-wait.ts";
@@ -100,6 +109,18 @@ export const composeApp = (options: AppOptions) =>
     const resolver = yield* PrincipalResolver;
     const files = yield* staticFiles(options.webDist);
     const skillFiles = yield* loadBoardSkill;
+    const mcpSessions = yield* mcpSessionSettings;
+
+    const store = yield* Effect.serviceOption(AttachmentStore).pipe(
+      Effect.flatMap(
+        Option.match({
+          onNone: () => attachmentStoreFromConfig,
+          onSome: Effect.succeed,
+        })
+      )
+    );
+
+    const attachments = yield* makeAttachmentRoutes(board, store);
 
     const challenge = `Bearer resource_metadata="${options.publicUrl}/.well-known/oauth-protected-resource"`;
 
@@ -167,6 +188,7 @@ export const composeApp = (options: AppOptions) =>
       resources: boardResources,
       skills: [{ files: skillFiles, uri: BOARD_SKILL_URI }],
       ...mcpExtensions,
+      ...mcpSessions,
       version: MCP_VERSION,
     }).pipe(
       Effect.provideService(Board, board),
@@ -222,7 +244,9 @@ export const composeApp = (options: AppOptions) =>
         }
 
         if (pathname === OPENAPI_PATH) {
-          return yield* throughRouter(request, anonymous);
+          return yield* throughRouter(request, anonymous).pipe(
+            Effect.flatMap(withAttachmentPaths)
+          );
         }
 
         if (pathname.startsWith(SKILLS_PATH)) {
@@ -232,6 +256,12 @@ export const composeApp = (options: AppOptions) =>
         if (isEventsPath(pathname)) {
           return yield* authenticated(request, pathname, (actor) =>
             eventsResponse(board, actor, request)
+          );
+        }
+
+        if (isAttachmentsPath(pathname)) {
+          return yield* authenticated(request, pathname, (actor) =>
+            attachments.handle(request, pathname, actor)
           );
         }
 

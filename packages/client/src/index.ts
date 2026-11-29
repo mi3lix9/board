@@ -1,8 +1,9 @@
 export { BoardApiError } from "./errors.ts";
 
-export { make } from "./client.ts";
+export { UploadedAttachmentSchema, make } from "./client.ts";
 
 export type {
+  AttachmentFile,
   BoardClient,
   ClientError,
   ClientOptions,

@@ -417,6 +417,10 @@ export interface BoardService {
   readonly webhookList: (
     caller: Actor
   ) => Effect.Effect<readonly WebhookView[], BoardError>;
+  readonly attachmentRecord: (
+    caller: Actor,
+    input: AttachmentInput
+  ) => Effect.Effect<void>;
   readonly canRead: (principal: string, channel: string) => boolean;
   readonly consumerAdvance: (
     consumer: string,
@@ -425,6 +429,26 @@ export interface BoardService {
   readonly inspect: <A>(read: (state: BoardState) => A) => Effect.Effect<A>;
   readonly tail: (after: bigint) => Stream.Stream<BoardEvent>;
 }
+
+export interface AttachmentInput {
+  readonly id: string;
+  readonly mediaType: string;
+  readonly name: string;
+  readonly size: number;
+}
+
+const requireAttachments = (
+  tx: Tx,
+  ids: readonly string[] | undefined
+): Effect.Effect<void, InvalidRequest> => {
+  const unknown = (ids ?? []).filter((id) => !tx.state.attachments.has(id));
+
+  return unknown.length === 0
+    ? Effect.void
+    : invalid(
+        `Unknown attachment ${unknown.join(", ")}. Fix: upload the file with POST /api/v1/attachments and pass the returned id.`
+      );
+};
 
 const hasControlCharacter = (value: string): boolean => {
   for (const character of value) {
@@ -931,6 +955,7 @@ const make = (options: BoardOptions) =>
         Effect.gen(function* postMessage() {
           yield* validateChannel(input.channel);
           yield* validateNewMessage(caller, input.channel, input);
+          yield* requireAttachments(tx, input.attachments);
 
           if (
             tx.state.channels.has(input.channel) &&
@@ -968,6 +993,7 @@ const make = (options: BoardOptions) =>
             `reply in ${target.channel}`
           );
           yield* validateNewMessage(caller, target.channel, input);
+          yield* requireAttachments(tx, input.attachments);
 
           const id = yield* writeMessage(tx, caller, {
             ...input,
@@ -1434,6 +1460,18 @@ const make = (options: BoardOptions) =>
         })
       );
 
+    const attachmentRecord = (caller: Actor, input: AttachmentInput) =>
+      transact(caller, (tx) =>
+        tx.state.attachments.has(input.id)
+          ? Effect.void
+          : tx.emit("attachment.uploaded", {
+              attachment: input.id,
+              mediaType: input.mediaType,
+              name: input.name,
+              size: input.size,
+            })
+      ).pipe(Effect.orDie);
+
     const consumerAdvance = (consumer: string, upTo: bigint) =>
       transact(systemActor, (tx) =>
         (tx.state.cursors.get(consumer) ?? 0n) >= upTo
@@ -1724,6 +1762,7 @@ const make = (options: BoardOptions) =>
               labels: input.labels,
               text: input.text,
             });
+            yield* requireAttachments(tx, input.attachments);
 
             if (
               tx.state.channels.has(homeChannel) &&
@@ -2300,6 +2339,7 @@ const make = (options: BoardOptions) =>
       tail,
       wait,
       canRead,
+      attachmentRecord,
       consumerAdvance,
       inspect,
       webhookCreate,

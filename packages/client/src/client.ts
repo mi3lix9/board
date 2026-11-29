@@ -38,7 +38,27 @@ export interface EventsQuery {
   readonly text?: string | undefined;
 }
 
+export interface AttachmentFile {
+  readonly data: Uint8Array;
+  readonly name: string;
+  readonly type?: string | undefined;
+}
+
+export const UploadedAttachmentSchema = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  size: Schema.Int,
+  type: Schema.String,
+});
+
+export type UploadedAttachment = typeof UploadedAttachmentSchema.Type;
+
 export interface BoardClient extends Operations {
+  readonly attachments: {
+    readonly upload: (
+      file: AttachmentFile
+    ) => Effect.Effect<UploadedAttachment, ClientError>;
+  };
   readonly events: (
     query?: EventsQuery
   ) => Stream.Stream<BoardEvent, ClientError>;
@@ -173,5 +193,29 @@ export const make = (options: ClientOptions) =>
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-chained-type-assertions -- an Object.fromEntries record cannot carry the per-name mapped type.
     const typed = operations as unknown as Operations;
 
-    return { ...typed, events } satisfies BoardClient;
+    const upload = (file: AttachmentFile) =>
+      http
+        .execute(
+          HttpClientRequest.post(`${base}/api/v1/attachments`).pipe(
+            HttpClientRequest.setHeaders({
+              ...headers,
+              "x-board-filename": encodeURIComponent(file.name),
+            }),
+            HttpClientRequest.bodyUint8Array(
+              file.data,
+              file.type ?? "application/octet-stream"
+            )
+          )
+        )
+        .pipe(
+          Effect.flatMap(checked),
+          Effect.flatMap((response) => response.text),
+          Effect.flatMap(
+            Schema.decodeUnknownEffect(
+              Schema.fromJsonString(UploadedAttachmentSchema)
+            )
+          )
+        );
+
+    return { ...typed, attachments: { upload }, events } satisfies BoardClient;
   });

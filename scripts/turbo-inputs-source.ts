@@ -181,6 +181,9 @@ const parameterizedReadBoundaries = new Map(
       hashed("apps/web/dist/**"),
     "apps/web/test/tube.pages.test.ts": hashed("apps/web/dist/**"),
     "apps/server/src/board-skill.ts": hashed("skills/board/**"),
+    "apps/server/src/attachments/local-store.ts": unbounded(
+      "The local attachment store reads uploaded files from the configured attachments directory"
+    ),
     "apps/server/src/static-files.ts": unbounded(
       "The static file server reads from the configured web build directory"
     ),

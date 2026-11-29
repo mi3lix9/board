@@ -1,4 +1,5 @@
 import type { McpServerOptions } from "@mighty-board/capability/mcp-server";
+import { Config, Duration, Effect } from "effect";
 
 export const MCP_NAME = "mighty-board";
 
@@ -14,3 +15,22 @@ export const mcpExtensions = {
     task_claim: "optional",
   },
 } satisfies Pick<McpServerOptions, "taskSupport">;
+
+const DEFAULT_IDLE_SECONDS = 30 * 60;
+
+const DEFAULT_MAX_SESSIONS = 1000;
+
+export const mcpSessionSettings = Effect.gen(function* readSessionSettings() {
+  const idleSeconds = yield* Config.Int("MCP_SESSION_IDLE_SECONDS").pipe(
+    Config.withDefault(DEFAULT_IDLE_SECONDS)
+  );
+
+  const maxSessions = yield* Config.Int("MCP_MAX_SESSIONS").pipe(
+    Config.withDefault(DEFAULT_MAX_SESSIONS)
+  );
+
+  return {
+    maxSessions: Math.max(1, maxSessions),
+    sessionIdleTimeout: Duration.seconds(Math.max(1, idleSeconds)),
+  } satisfies Pick<McpServerOptions, "maxSessions" | "sessionIdleTimeout">;
+});

@@ -5,12 +5,13 @@ import { FetchHttpClient } from "effect/http";
 import { make } from "./client.ts";
 import type {
   BoardClient,
+  UploadedAttachment,
   ClientError,
   ClientOptions,
   EventsQuery,
 } from "./client.ts";
 
-type OperationName = Exclude<keyof BoardClient, "events">;
+type OperationName = Exclude<keyof BoardClient, "attachments" | "events">;
 
 type Input<Name extends OperationName> = Parameters<BoardClient[Name]>[0];
 
@@ -24,6 +25,11 @@ type Optional<Name extends OperationName, Required extends string> = Omit<
 >;
 
 export interface BoardFacade {
+  readonly attachments: {
+    readonly upload: (
+      file: Blob & { readonly name?: string }
+    ) => Promise<UploadedAttachment>;
+  };
   readonly call: <Name extends OperationName>(
     name: Name,
     input: Input<Name>
@@ -138,6 +144,20 @@ export const createClient = (options: ClientOptions): BoardFacade => {
     );
 
   const facade: BoardFacade = {
+    attachments: {
+      upload: (file) =>
+        run((board) =>
+          Effect.promise(() => file.arrayBuffer()).pipe(
+            Effect.flatMap((buffer) =>
+              board.attachments.upload({
+                data: new Uint8Array(buffer),
+                name: file.name ?? "attachment",
+                type: file.type === "" ? undefined : file.type,
+              })
+            )
+          )
+        ),
+    },
     call: (name, input) => run((board) => invokeByName(board, name, input)),
     channels: {
       create: (path) => run((board) => board.channel_create({ path })),

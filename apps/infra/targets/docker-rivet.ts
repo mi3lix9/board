@@ -14,11 +14,35 @@ const POSTGRES_USER = "mighty_board";
 
 const POSTGRES_DB = "mighty_board";
 
+const ATTACHMENTS_MOUNT = "/var/lib/mighty-board/attachments";
+
+const r2Credentials = (settings: {
+  readonly r2AccessKeyId: Option.Option<Redacted.Redacted>;
+  readonly r2AccountId: Option.Option<string>;
+  readonly r2SecretAccessKey: Option.Option<Redacted.Redacted>;
+}) =>
+  Option.all({
+    accessKeyId: settings.r2AccessKeyId,
+    accountId: settings.r2AccountId,
+    secretAccessKey: settings.r2SecretAccessKey,
+  }).pipe(
+    Option.match({
+      onNone: () =>
+        Effect.die(
+          "ATTACHMENTS=r2 needs R2_ACCOUNT_ID, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY, the S3 API token for the bucket. The gateway cannot sign requests without them. Fix: create an R2 API token in the Cloudflare dashboard and export the three variables, or set `ATTACHMENTS=local`."
+        ),
+      onSome: Effect.succeed,
+    })
+  );
+
 const environment = Config.all({
   attachments: Config.Literals(["r2", "local"], "ATTACHMENTS").pipe(
     Config.withDefault("r2" as const)
   ),
   authSecret: Config.Redacted("AUTH_SECRET"),
+  r2AccessKeyId: Config.option(Config.Redacted("R2_ACCESS_KEY_ID")),
+  r2AccountId: Config.option(Config.String("R2_ACCOUNT_ID")),
+  r2SecretAccessKey: Config.option(Config.Redacted("R2_SECRET_ACCESS_KEY")),
   gatewayPort: Config.Port("GATEWAY_PORT").pipe(Config.withDefault(80)),
   publicUrl: Config.String("PUBLIC_URL"),
 });
@@ -67,10 +91,28 @@ export default Alchemy.Stack(
       ],
     });
 
-    const bucket =
+    const attachmentsData =
+      settings.attachments === "local"
+        ? yield* Docker.Volume("AttachmentsData")
+        : undefined;
+
+    const storage =
       settings.attachments === "r2"
-        ? Option.some(yield* Cloudflare.R2.Bucket("Attachments"))
+        ? Option.some({
+            bucket: yield* Cloudflare.R2.Bucket("Attachments"),
+            credentials: yield* r2Credentials(settings),
+          })
         : Option.none();
+
+    const attachmentEnvironment = Option.match(storage, {
+      onNone: () => ({ ATTACHMENTS_DIR: ATTACHMENTS_MOUNT }),
+      onSome: ({ bucket, credentials }) => ({
+        R2_ACCESS_KEY_ID: credentials.accessKeyId,
+        R2_ACCOUNT_ID: credentials.accountId,
+        R2_BUCKET: bucket.bucketName,
+        R2_SECRET_ACCESS_KEY: credentials.secretAccessKey,
+      }),
+    });
 
     const image = yield* Docker.Image("BoardGatewayImage", {
       build: {
@@ -82,6 +124,7 @@ export default Alchemy.Stack(
     const gateway = yield* Docker.Service("BoardGateway", {
       environment: {
         ATTACHMENTS: settings.attachments,
+        ...attachmentEnvironment,
         AUTH_SECRET: settings.authSecret,
         BOARD_LOG: "rivet",
         DATABASE_URL: postgresPassword.text.pipe(
@@ -102,10 +145,21 @@ export default Alchemy.Stack(
       networks: [{ name: network.name }],
       ports: [{ external: settings.gatewayPort, internal: GATEWAY_PORT }],
       replicas: 1,
+      volumes:
+        attachmentsData === undefined
+          ? []
+          : [
+              {
+                containerPath: ATTACHMENTS_MOUNT,
+                hostPath: attachmentsData.name,
+              },
+            ],
     });
 
     return {
-      attachmentsBucket: bucket.pipe(Option.map((value) => value.bucketName)),
+      attachmentsBucket: storage.pipe(
+        Option.map((value) => value.bucket.bucketName)
+      ),
       gateway: gateway.name,
       postgres: postgres.name,
     };

@@ -99,7 +99,9 @@ export const isBookkeeping = (event: BoardEvent): boolean =>
   event.type === "consumer.advanced";
 
 export const isPrivate = (event: BoardEvent): boolean =>
-  event.type === "webhook.created" || event.type === "webhook.deleted";
+  event.type === "webhook.created" ||
+  event.type === "webhook.deleted" ||
+  event.type === "attachment.uploaded";
 
 export const matchesEvent = (
   filter: EventFilter,
