@@ -324,6 +324,76 @@ describe("restarts resume from the stored cursor", () => {
     );
 
     test.effect(
+      "matches label filters at each event's time and never sends private uploads",
+      () =>
+        Effect.gen(function* eventTime() {
+          const board = yield* Board;
+          const fake = fakePlatform(() => ({ body: {}, status: 200 }));
+
+          const http = yield* HttpClient.HttpClient.pipe(
+            Effect.provide(fake.layer)
+          );
+
+          const labeledUrl = "https://hooks.example.test/labeled";
+          const uploadsUrl = "https://hooks.example.test/uploads";
+
+          yield* board.webhookCreate(ada, {
+            filter: { labels: { env: "prod" } },
+            url: labeledUrl,
+          });
+          yield* board.webhookCreate(ada, {
+            filter: { types: ["attachment.uploaded"] },
+            url: uploadsUrl,
+          });
+
+          const posted = yield* board.post(ada, {
+            channel: "event-time",
+            labels: { env: "prod" },
+            text: "labeled then unset",
+          });
+
+          yield* board.label(ada, { id: posted.id, unset: ["env"] });
+          yield* board.post(ada, { channel: "event-time", text: "plain" });
+          yield* board.attachmentRecord(ada, {
+            id: "AAAAAAAAAAAAAAAAAAAAAA",
+            mediaType: "text/plain",
+            name: "secret.txt",
+            size: 3,
+          });
+
+          yield* Effect.scoped(
+            Effect.gen(function* lagging() {
+              const worker = yield* startWebhookDelivery({
+                backoff: Duration.millis(1),
+                board,
+                http,
+                retries: 1,
+              });
+
+              yield* worker.caughtUp;
+            })
+          );
+
+          const sentTo = (url: string) =>
+            // oxlint-disable-next-line unicorn/no-array-method-this-argument -- `Effect.forEach` is not `Array#forEach`; its second argument is the effectful mapper.
+            Effect.forEach(
+              fake.requests.filter((request) => request.url === url),
+              (request) => Schema.decodeEffect(Delivered)(request.body ?? "")
+            );
+
+          const labeled = yield* sentTo(labeledUrl);
+          const uploads = yield* sentTo(uploadsUrl);
+
+          expect(
+            labeled
+              .filter((entry) => entry.type === "message.posted")
+              .map((entry) => entry.text)
+          ).toEqual(["labeled then unset"]);
+          expect(uploads).toEqual([]);
+        })
+    );
+
+    test.effect(
       "a new outbound worker delivers only what the old one did not",
       () =>
         Effect.gen(function* resumed() {

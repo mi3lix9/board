@@ -432,6 +432,7 @@ export interface BoardService {
     readonly payload: string;
   }) => Effect.Effect<boolean>;
   readonly inspect: <A>(read: (state: BoardState) => A) => Effect.Effect<A>;
+  readonly stateAt: (after: bigint) => Effect.Effect<BoardState>;
   readonly tail: (after: bigint) => Stream.Stream<BoardEvent>;
 }
 
@@ -2373,6 +2374,7 @@ const make = (options: BoardOptions) =>
       consumerAdvance,
       inboundReceive,
       inspect,
+      stateAt,
       webhookCreate,
       webhookDelete,
       webhookList,

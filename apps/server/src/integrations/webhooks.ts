@@ -1,6 +1,9 @@
 import {
   BoardEventSchema,
+  apply,
   eventChannel,
+  isBookkeeping,
+  isPrivate,
   matchesEvent,
   signWebhook,
 } from "@mighty-board/board";
@@ -41,15 +44,6 @@ export interface WebhookWorkerOptions {
 
 const ATTEMPT_TIMEOUT = Duration.seconds(10);
 
-const SKIPPED = new Set([
-  "actor.seen",
-  "consumer.advanced",
-  "inbound.received",
-  "task.renewed",
-  "webhook.created",
-  "webhook.deleted",
-]);
-
 class WebhookRejected extends Schema.TaggedError<
   WebhookRejected,
   { readonly brand: unique symbol }
@@ -77,25 +71,13 @@ interface Target {
   readonly url: string;
 }
 
-const matchesHook = (
+const matchesAt = (
   board: BoardService,
   state: BoardState,
   hook: WebhookState,
   event: BoardEvent
 ): boolean => {
-  if (SKIPPED.has(event.type)) {
-    return false;
-  }
-
   const { channel: pattern, labels, types } = hook.filter;
-
-  if (
-    cursorOf(state, hook) >= event.seq ||
-    (types !== undefined && !types.includes(event.type))
-  ) {
-    return false;
-  }
-
   const channel = eventChannel(state, event);
 
   if (channel === undefined) {
@@ -105,6 +87,32 @@ const matchesHook = (
   return (
     board.canRead(hook.by.principal, channel) &&
     matchesEvent({ channel: pattern, labels }, state, event)
+  );
+};
+
+const matchesHook = (
+  board: BoardService,
+  current: BoardState,
+  before: BoardState,
+  hook: WebhookState,
+  event: BoardEvent
+): boolean => {
+  if (isPrivate(event) || isBookkeeping(event)) {
+    return false;
+  }
+
+  const { types } = hook.filter;
+
+  if (
+    cursorOf(current, hook) >= event.seq ||
+    (types !== undefined && !types.includes(event.type))
+  ) {
+    return false;
+  }
+
+  return (
+    matchesAt(board, before, hook, event) ||
+    matchesAt(board, apply(before, event), hook, event)
   );
 };
 
@@ -184,10 +192,13 @@ export const startWebhookDelivery = (options: WebhookWorkerOptions) =>
       hookId: string,
       event: BoardEvent
     ) {
+      const before = yield* board.stateAt(event.seq - 1n);
+
       const target = yield* board.inspect((state): Target | undefined => {
         const hook = state.webhooks.get(hookId);
 
-        return hook !== undefined && matchesHook(board, state, hook, event)
+        return hook !== undefined &&
+          matchesHook(board, state, before, hook, event)
           ? { id: hook.id, secret: hook.secret, url: hook.url }
           : undefined;
       });
