@@ -19,7 +19,9 @@ class DomainApp extends Context.Service<DomainApp, App>()(
     DomainApp,
     composeApp({ publicUrl: PUBLIC_URL, webDist: "/nonexistent-web-dist" })
   ).pipe(
-    Layer.provideMerge(infrastructureWith(boardLogLayer("domain", "test")))
+    Layer.provideMerge(
+      infrastructureWith(boardLogLayer({ boardId: "test", kind: "domain" }))
+    )
   );
 }
 
