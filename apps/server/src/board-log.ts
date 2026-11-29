@@ -1,20 +1,8 @@
 import { BoardLog } from "@mighty-board/board";
-import { Effect, Layer, Schema } from "effect";
+import { domain, domainInMemory } from "@mighty-board/board-log-domain";
+import { Layer } from "effect";
 
-export class BoardLogUnavailable extends Schema.TaggedError<
-  BoardLogUnavailable,
-  { readonly brand: unique symbol }
->()("BoardLogUnavailable", { message: Schema.String }) {}
-
-export const boardLogLayer = (kind: "domain" | "memory") =>
+export const boardLogLayer = (kind: "domain" | "memory", boardId = "default") =>
   kind === "memory"
     ? BoardLog.memory
-    : Layer.effect(
-        BoardLog,
-        Effect.fail(
-          new BoardLogUnavailable({
-            message:
-              "BOARD_LOG=domain has no adapter in this build. The Domain-backed BoardLog arrives in a later slice. Fix: unset `BOARD_LOG` or set it to `memory`.",
-          })
-        )
-      );
+    : domain({ boardId }).pipe(Layer.provide(domainInMemory()));

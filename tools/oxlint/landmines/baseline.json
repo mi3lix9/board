@@ -5,6 +5,21 @@
       "reason": "Suite test allowance for spawned CLI and published package end-to-end checks."
     }
   ],
+  "apps/server/test/mcp-full.test.ts": [
+    {
+      "budget": [
+        "test",
+        [
+          "full MCP surface over Streamable HTTP",
+          "with the SDK client",
+          "reports progress while board_wait holds past one slice"
+        ],
+        "timeout",
+        "30000"
+      ],
+      "reason": "The wait holds for the real 10 second progress slice to prove the loop continues past one slice; the 5 second default cannot cover it."
+    }
+  ],
   "packages/core/vitest.config.ts": [
     {
       "budget": ["config", ["test"], "hookTimeout", "30000"],

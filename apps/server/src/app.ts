@@ -10,6 +10,7 @@ import { HttpRouter, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { RpcSerialization, RpcServer } from "effect/rpc";
 
+import { BOARD_SKILL_URI, loadBoardSkill } from "./board-skill.ts";
 import { envelope, errorResponse } from "./error-envelope.ts";
 import { eventsResponse, isEventsPath } from "./events.ts";
 import {
@@ -18,6 +19,8 @@ import {
   MCP_VERSION,
   mcpExtensions,
 } from "./mcp-options.ts";
+import { boardResources } from "./mcp-resources.ts";
+import { mcpBoardCapabilities } from "./mcp-wait.ts";
 import { staticFiles } from "./static-files.ts";
 
 export interface AppOptions {
@@ -37,6 +40,35 @@ export const actorOf = (principal: Principal): Actor =>
   principal.profile === undefined
     ? { principal: principal.id }
     : { principal: principal.id, profile: principal.profile };
+
+const SKILLS_PATH = `${API_PREFIX}/skills/board`;
+
+const skillResponse = (
+  request: Request,
+  pathname: string,
+  files: Readonly<Record<string, string>>
+) => {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return errorResponse(
+      405,
+      "method_not_allowed",
+      "The board skill is read-only. Fix: use GET."
+    );
+  }
+
+  const relative = pathname.slice(SKILLS_PATH.length).replace(/^\//u, "");
+  const text = files[relative === "" ? "SKILL.md" : relative];
+
+  return text === undefined
+    ? errorResponse(
+        404,
+        "not_found",
+        `The board skill has no file ${relative}. Fix: GET ${SKILLS_PATH} for SKILL.md and read the references it names.`
+      )
+    : new Response(text, {
+        headers: { "content-type": "text/markdown; charset=utf-8" },
+      });
+};
 
 const isMcpPath = (pathname: string) =>
   pathname === "/mcp" || pathname.startsWith("/mcp/");
@@ -60,6 +92,7 @@ export const composeApp = (options: AppOptions) =>
     const authRoutes = yield* AuthRoutes;
     const resolver = yield* PrincipalResolver;
     const files = yield* staticFiles(options.webDist);
+    const skillFiles = yield* loadBoardSkill;
 
     const challenge = `Bearer resource_metadata="${options.publicUrl}/.well-known/oauth-protected-resource"`;
 
@@ -112,7 +145,7 @@ export const composeApp = (options: AppOptions) =>
       ({ dispose }) => Effect.promise(dispose)
     );
 
-    const mcp = yield* toMcpServer(boardCapabilities, {
+    const mcp = yield* toMcpServer(mcpBoardCapabilities, {
       instructions: MCP_INSTRUCTIONS,
       name: MCP_NAME,
       provide: (request) =>
@@ -123,6 +156,8 @@ export const composeApp = (options: AppOptions) =>
             Context.make(CurrentActor, actorOf(principal))
           )
         ),
+      resources: boardResources,
+      skills: [{ files: skillFiles, uri: BOARD_SKILL_URI }],
       ...mcpExtensions,
       version: MCP_VERSION,
     }).pipe(Effect.provideService(Board, board));
@@ -171,6 +206,10 @@ export const composeApp = (options: AppOptions) =>
 
         if (pathname === OPENAPI_PATH) {
           return yield* throughRouter(request, anonymous);
+        }
+
+        if (pathname.startsWith(SKILLS_PATH)) {
+          return skillResponse(request, pathname, skillFiles);
         }
 
         if (isEventsPath(pathname)) {
