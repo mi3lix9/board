@@ -1,6 +1,6 @@
 import { BoardEventSchema } from "@mighty-board/board";
 import type { BoardEvent } from "@mighty-board/board";
-import { Cause, DateTime, Effect, Layer, Queue, Schema, Stream } from "effect";
+import { DateTime, Effect, Layer, Schema, Stream } from "effect";
 import {
   FetchHttpClient,
   HttpClient,
@@ -10,7 +10,8 @@ import {
 
 import { BoardClient, BoardClientError } from "../board-client.ts";
 import type { ApiToken, BoardClientService, MeValue } from "../board-client.ts";
-import { RemoteOperations, unwiredOperations } from "./operations.ts";
+import { RemoteOperations, rpcOperations } from "./operations.ts";
+import { sseFrames } from "./sse.ts";
 
 const SessionSchema = Schema.Struct({
   user: Schema.Struct({
@@ -56,48 +57,50 @@ const transport = (what: string) => (error: { readonly message: string }) =>
   });
 
 const decodeEvent = Schema.decodeUnknownEffect(
-  Schema.fromJsonString(BoardEventSchema)
+  Schema.fromJsonString(Schema.toCodecJson(BoardEventSchema))
 );
 
-export const sseUrl = (after: string): string =>
-  `/api/v1/events?after=${encodeURIComponent(after)}`;
+const ServerErrorFrame = Schema.Struct({
+  code: Schema.String,
+  message: Schema.String,
+});
 
-const eventSource = (
+const decodeErrorFrame = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(ServerErrorFrame)
+);
+
+const EVENTS_PATH = "/api/v1/events";
+
+export const eventStream = (
+  http: HttpClient.HttpClient,
   after: string
 ): Stream.Stream<BoardEvent, BoardClientError> =>
-  Stream.callback<string, BoardClientError>((queue) =>
-    Effect.acquireRelease(
-      Effect.sync(() => {
-        const source = new EventSource(sseUrl(after), {
-          withCredentials: true,
-        });
-
-        source.addEventListener("message", (message) => {
-          Queue.offerUnsafe(queue, String(message.data));
-        });
-        source.addEventListener("error", () => {
-          if (source.readyState === EventSource.CLOSED) {
-            Queue.failCauseUnsafe(
-              queue,
-              Cause.fail(
-                transport("The live event stream")(
-                  new Error("connection closed")
-                )
-              )
-            );
-          }
-        });
-
-        return source;
-      }),
-      (source) =>
-        Effect.sync(() => {
-          source.close();
+  HttpClientResponse.stream(
+    http.execute(
+      HttpClientRequest.get(EVENTS_PATH).pipe(
+        HttpClientRequest.setHeaders({
+          accept: "text/event-stream",
+          "last-event-id": after,
         })
+      )
     )
   ).pipe(
-    Stream.mapEffect((data) =>
-      decodeEvent(data).pipe(
+    Stream.decodeText(),
+    Stream.mapError(transport("The live event stream")),
+    sseFrames,
+    Stream.mapEffect((frame) =>
+      frame.event === "error"
+        ? decodeErrorFrame(frame.data).pipe(
+            Effect.mapError(transport("Decoding a stream error")),
+            Effect.flatMap((failure) =>
+              Effect.fail(new BoardClientError(failure))
+            )
+          )
+        : Effect.succeed(frame)
+    ),
+    Stream.filter((frame) => frame.id !== undefined),
+    Stream.mapEffect((frame) =>
+      decodeEvent(frame.data).pipe(
         Effect.mapError(transport("Decoding a board event"))
       )
     )
@@ -130,7 +133,7 @@ export const makeRemoteClient = Effect.gen(function* makeRemote() {
 
   const client: BoardClientService = {
     ...operations,
-    events: (after) => eventSource(after),
+    events: (after) => eventStream(http, after),
     me: session,
     mode: "remote",
     signIn: ({ email, password }) =>
@@ -170,7 +173,7 @@ export const makeRemoteClient = Effect.gen(function* makeRemote() {
 });
 
 export const remoteClientLayer = (
-  operations: Layer.Layer<RemoteOperations> = unwiredOperations
+  operations: Layer.Layer<RemoteOperations> = rpcOperations
 ) =>
   Layer.effect(BoardClient, makeRemoteClient).pipe(
     Layer.provide([FetchHttpClient.layer, operations])

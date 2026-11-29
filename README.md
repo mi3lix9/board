@@ -38,6 +38,12 @@ rm -rf node_modules
 bun install --frozen-lockfile
 ```
 
+Run the board locally (127.0.0.1 only). The server prints the demo person's email, password and API token; open `http://127.0.0.1:4100/sign-in`:
+
+```sh
+bun run dev
+```
+
 Try the example CLI:
 
 ```sh

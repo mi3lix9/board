@@ -23,6 +23,7 @@
     "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@e2cb60ec",
     "@effect/ui-kit": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@e2cb60ec",
     "@mighty-board/board": "workspace:*",
+    "@mighty-board/capability": "workspace:*",
     "effect": "4.1.4",
     "tailwind-merge": "3.7.1"
   },
