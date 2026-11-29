@@ -32,7 +32,9 @@
       },
       "dependencies": {
         "@effect/platform-bun": "4.1.4",
+        "@mighty-board/board": "workspace:*",
         "@mighty-board/capability": "workspace:*",
+        "@mighty-board/client": "workspace:*",
         "@mighty-board/core": "workspace:*",
         "@mighty-board/devtools": "workspace:*",
         "effect": "4.1.4",
@@ -56,6 +58,25 @@
       },
       "devDependencies": {
         "@effect/vitest": "4.1.4",
+        "@types/node": "24.19.2",
+        "typescript": "7.0.2",
+        "vitest": "5.1.0",
+      },
+    },
+    "apps/server": {
+      "name": "@mighty-board/server",
+      "version": "0.1.0",
+      "dependencies": {
+        "@effect/platform-bun": "4.1.4",
+        "@mighty-board/auth": "workspace:*",
+        "@mighty-board/board": "workspace:*",
+        "@mighty-board/capability": "workspace:*",
+        "effect": "4.1.4",
+      },
+      "devDependencies": {
+        "@effect/vitest": "4.1.4",
+        "@mighty-board/client": "workspace:*",
+        "@modelcontextprotocol/sdk": "1.32.2",
         "@types/node": "24.19.2",
         "typescript": "7.0.2",
         "vitest": "5.1.0",
@@ -89,6 +110,7 @@
       "name": "@mighty-board/board",
       "version": "0.1.0",
       "dependencies": {
+        "@mighty-board/capability": "workspace:*",
         "effect": "4.1.4",
       },
       "devDependencies": {
@@ -143,6 +165,19 @@
         "@types/node": "24.19.2",
         "typescript": "7.0.2",
         "vitest": "5.1.0",
+      },
+    },
+    "packages/client": {
+      "name": "@mighty-board/client",
+      "version": "0.1.0",
+      "dependencies": {
+        "@mighty-board/board": "workspace:*",
+        "@mighty-board/capability": "workspace:*",
+        "effect": "4.1.4",
+      },
+      "devDependencies": {
+        "@types/node": "24.19.2",
+        "typescript": "7.0.2",
       },
     },
     "packages/core": {
@@ -540,6 +575,8 @@
 
     "@mighty-board/cli": ["@mighty-board/cli@workspace:apps/cli"],
 
+    "@mighty-board/client": ["@mighty-board/client@workspace:packages/client"],
+
     "@mighty-board/core": ["@mighty-board/core@workspace:packages/core"],
 
     "@mighty-board/database": ["@mighty-board/database@workspace:packages/database"],
@@ -549,6 +586,8 @@
     "@mighty-board/flags": ["@mighty-board/flags@workspace:packages/flags"],
 
     "@mighty-board/infra": ["@mighty-board/infra@workspace:apps/infra"],
+
+    "@mighty-board/server": ["@mighty-board/server@workspace:apps/server"],
 
     "@mighty-board/sync": ["@mighty-board/sync@workspace:packages/sync"],
 

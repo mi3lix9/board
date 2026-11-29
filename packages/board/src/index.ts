@@ -178,3 +178,9 @@ export type {
   ThreadSummary,
   ThreadView,
 } from "./views.ts";
+
+export { boardCapabilities } from "./capabilities.ts";
+
+export { boardContracts } from "./contracts.ts";
+
+export { CurrentActor } from "./current-actor.ts";

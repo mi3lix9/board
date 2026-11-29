@@ -14,9 +14,11 @@
     "typecheck:fast": "tsrs --noEmit -p tsconfig.json",
     "check": "bun run typecheck",
     "build": "tsc -p tsconfig.build.json",
-    "test": "bunx --bun vitest run"
+    "test": "bunx --bun vitest run",
+    "pretest": "test -n \"$TURBO_HASH\" || bun run --silent build"
   },
   "dependencies": {
+    "@mighty-board/capability": "workspace:*",
     "effect": "4.1.4"
   },
   "devDependencies": {

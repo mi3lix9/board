@@ -232,7 +232,9 @@ const toolRuntimeOf = (
     encodeFailure: Schema.encodeUnknownEffect(
       wireFailureSchema(failureSchemaOf(contract))
     ),
-    encodeOutput: Schema.encodeUnknownEffect(contract.output),
+    encodeOutput: Schema.encodeUnknownEffect(
+      Schema.toCodecJson(contract.output)
+    ),
     wrapOutput: output?.wrapped ?? false,
   };
 };

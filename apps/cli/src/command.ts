@@ -4,6 +4,7 @@ import { flipFeatureFlag } from "@mighty-board/core/flag-write-capabilities";
 import { Console, Effect, Layer } from "effect";
 import { Command, Flag } from "effect/cli";
 
+import { boardCommand } from "./board-command.js";
 import {
   commandCapabilities,
   SERVE_HOST,
@@ -84,6 +85,7 @@ export const rootCommand = Command.make("mighty-board").pipe(
   Command.withDescription("Self-hosted agent board: CLI, REST, and MCP"),
   Command.withSubcommands([
     ...capabilityCommands,
+    boardCommand,
     openapiCommand,
     serveCommand,
     mcpCommand,
