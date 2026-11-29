@@ -14,6 +14,60 @@ const POSTGRES_USER = "mighty_board";
 
 const POSTGRES_DB = "mighty_board";
 
+const PLAIN_PASSTHROUGH = [
+  "AUTH_SIGNUP",
+  "AUTH_INVITES",
+  "BOARD_OWNERS",
+  "BOARD_GRANTS",
+  "GITHUB_CLIENT_ID",
+  "SLACK_BOT_USER_ID",
+  "SLACK_BOT_ID",
+  "SLACK_KEY",
+  "SLACK_CHANNEL_MAP",
+  "LINEAR_SELF_USER_ID",
+  "LINEAR_TEAM_ID",
+  "LINEAR_KEY",
+  "LINEAR_CHANNEL_MAP",
+  "GITHUB_BOT_LOGIN",
+  "GITHUB_KEY",
+  "GITHUB_CHANNEL_MAP",
+  "TELEGRAM_KEY",
+  "TELEGRAM_CHANNEL_MAP",
+] as const;
+
+const SECRET_PASSTHROUGH = [
+  "GITHUB_CLIENT_SECRET",
+  "SLACK_SIGNING_SECRET",
+  "SLACK_BOT_TOKEN",
+  "LINEAR_WEBHOOK_SECRET",
+  "LINEAR_API_KEY",
+  "GITHUB_WEBHOOK_SECRET",
+  "GITHUB_TOKEN",
+  "TELEGRAM_BOT_TOKEN",
+  "TELEGRAM_WEBHOOK_SECRET",
+] as const;
+
+type PassthroughValue = string | Redacted.Redacted;
+
+const passthroughEntry = (
+  name: string,
+  read: (name: string) => Config.Config<Option.Option<PassthroughValue>>
+) => read(name).pipe(Effect.map(Option.map((value) => [name, value] as const)));
+
+const readPassthrough = Effect.gen(function* readPassthrough() {
+  // oxlint-disable-next-line unicorn/no-array-method-this-argument -- `Effect.forEach` is not `Array#forEach`; its second argument is the effectful mapper.
+  const plain = yield* Effect.forEach(PLAIN_PASSTHROUGH, (name) =>
+    passthroughEntry(name, (key) => Config.option(Config.String(key)))
+  );
+
+  // oxlint-disable-next-line unicorn/no-array-method-this-argument -- `Effect.forEach` is not `Array#forEach`; its second argument is the effectful mapper.
+  const secrets = yield* Effect.forEach(SECRET_PASSTHROUGH, (name) =>
+    passthroughEntry(name, (key) => Config.option(Config.Redacted(key)))
+  );
+
+  return Object.fromEntries([...plain, ...secrets].flatMap(Option.toArray));
+});
+
 const environment = Config.all({
   attachments: Config.Literals(["r2", "local"], "ATTACHMENTS").pipe(
     Config.withDefault("r2" as const)
@@ -35,6 +89,7 @@ export default Alchemy.Stack(
   },
   Effect.gen(function* dockerRivetStack() {
     const settings = yield* environment;
+    const passthrough = yield* readPassthrough;
     const cluster = yield* Rivet.Cluster.pipe(Effect.provide(ControlPlane));
 
     yield* Effect.scoped(Layer.build(BoardLogRivet));
@@ -81,6 +136,7 @@ export default Alchemy.Stack(
 
     const gateway = yield* Docker.Service("BoardGateway", {
       environment: {
+        ...passthrough,
         ATTACHMENTS: settings.attachments,
         AUTH_SECRET: settings.authSecret,
         BOARD_LOG: "rivet",

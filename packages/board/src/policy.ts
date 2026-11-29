@@ -13,6 +13,15 @@ export interface Policy {
 
 export const everyone = "*";
 
+export const livePolicy = (read: () => Policy): Policy => ({
+  get grants() {
+    return read().grants;
+  },
+  get owners() {
+    return read().owners;
+  },
+});
+
 export const openPolicy: Policy = { grants: [], owners: [everyone] };
 
 export const allPermissions: readonly Permission[] = [

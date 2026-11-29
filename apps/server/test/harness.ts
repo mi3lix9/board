@@ -1,5 +1,6 @@
 import { BunHttpServer, BunServices } from "@effect/platform-bun";
 import { AuthConfig, authLiveWith } from "@mighty-board/auth";
+import type { SignupPolicy } from "@mighty-board/auth";
 import { Board, BoardLog } from "@mighty-board/board";
 import { Context, Effect, Layer, Option, Schema, Stream } from "effect";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -7,6 +8,8 @@ import { HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
+import { AccessControl } from "../src/access.ts";
+import type { AccessOptions } from "../src/access.ts";
 import { composeApp } from "../src/app.ts";
 import { cryptoLayer } from "../src/crypto.ts";
 import { createPerson } from "../src/dev.ts";
@@ -49,6 +52,35 @@ const infrastructure = Board.layer().pipe(
   Layer.provideMerge(BunServices.layer)
 );
 
+export interface RestrictedOptions {
+  readonly access: AccessOptions;
+  readonly signup: SignupPolicy;
+}
+
+const restrictedInfrastructure = (options: RestrictedOptions) =>
+  Layer.unwrap(
+    Effect.gen(function* restrictedBoard() {
+      const access = yield* AccessControl;
+
+      return Board.layer({ policy: access.policy }).pipe(
+        Layer.provide(BoardLog.memory)
+      );
+    })
+  ).pipe(
+    Layer.provideMerge(AccessControl.layerWith(options.access)),
+    Layer.provideMerge(
+      authLiveWith(
+        AuthConfig.settings({
+          publicUrl: PUBLIC_URL,
+          secret: SECRET,
+          signup: options.signup,
+        })
+      )
+    ),
+    Layer.provideMerge(cryptoLayer),
+    Layer.provideMerge(BunServices.layer)
+  );
+
 type App = Effect.Success<ReturnType<typeof composeApp>>;
 
 export class TestApp extends Context.Service<TestApp, App>()(
@@ -64,6 +96,19 @@ export class TestApp extends Context.Service<TestApp, App>()(
     ).pipe(
       Layer.provideMerge(Sync.layer(settings).pipe(Layer.provide(platform))),
       Layer.provideMerge(infrastructure)
+    );
+
+  static readonly layerRestricted = (options: RestrictedOptions) =>
+    Layer.effect(
+      TestApp,
+      composeApp({ publicUrl: PUBLIC_URL, webDist: "/nonexistent-web-dist" })
+    ).pipe(
+      Layer.provideMerge(
+        Sync.layer(noIntegrations(PUBLIC_URL)).pipe(
+          Layer.provide(silentPlatform)
+        )
+      ),
+      Layer.provideMerge(restrictedInfrastructure(options))
     );
 
   static readonly layer = TestApp.layerWith(
@@ -86,6 +131,26 @@ export const newPerson = Effect.fnUntraced(function* newPerson(name: string) {
     name,
     password: "password1234",
   });
+});
+
+export const signUpStatus = Effect.fnUntraced(function* signUpStatus(
+  email: string
+) {
+  const app = yield* TestApp;
+
+  const response = yield* app.handle(
+    new Request(`${PUBLIC_URL}/api/auth/sign-up/email`, {
+      body: JSON.stringify({
+        email,
+        name: "Someone",
+        password: "password1234",
+      }),
+      headers: { "content-type": "application/json", origin: PUBLIC_URL },
+      method: "POST",
+    })
+  );
+
+  return response.status;
 });
 
 export interface CallOptions {

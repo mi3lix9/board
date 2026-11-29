@@ -482,4 +482,80 @@ it.layer(testAuth())("auth over HTTP", (suite) => {
         expect(location.searchParams.get("code")).toBeNull();
       })
   );
+  suite.effect(
+    "carries a signed-out person through sign-in and consent to a loopback code",
+    () =>
+      Effect.gen(function* signedOutFlow() {
+        yield* signUp("flow@example.com", "Flow Person");
+
+        const registered = yield* readJson(
+          Registered,
+          yield* register({ redirect_uris: [REDIRECT] })
+        );
+
+        const pkce = yield* pkcePair;
+
+        const authorized = yield* authorize(
+          "",
+          registered.client_id,
+          pkce.challenge,
+          "S256"
+        );
+
+        const signInPage = new URL(authorized.headers.get("location") ?? "");
+        const next = signInPage.searchParams.get("next") ?? "";
+
+        expect(signInPage.pathname).toBe("/sign-in");
+        expect(signInPage.searchParams.has("continue")).toBe(false);
+        expect(next.startsWith("/api/auth/oauth2/authorize?")).toBe(true);
+
+        const signedIn = yield* sendJson("/api/auth/sign-in/email", {
+          email: "flow@example.com",
+          password: "password1234",
+        });
+
+        const cookie = cookieOf(signedIn);
+        const resumed = yield* send(next, { headers: { cookie } });
+        const consent = new URL(resumed.headers.get("location") ?? "");
+
+        expect(consent.pathname).toBe("/consent");
+
+        const page = yield* send(`${consent.pathname}${consent.search}`, {
+          headers: { cookie },
+        });
+
+        expect(page.status).toBe(200);
+
+        const approved = yield* approve(cookie, consent.toString(), "approve");
+        const callback = new URL(approved.headers.get("location") ?? "");
+        const code = callback.searchParams.get("code") ?? "";
+
+        expect(callback.origin).toBe("http://127.0.0.1:53682");
+        expect(callback.searchParams.get("state")).toBe("state-1");
+        expect(code).not.toBe("");
+
+        const tokens = yield* readJson(
+          TokenResponse,
+          yield* exchange(registered.client_id, code, pkce.verifier)
+        );
+
+        expect(tokens.access_token).not.toBe("");
+      })
+  );
+
+  suite.effect(
+    "sends a signed-out visit to the consent page to sign-in with next",
+    () =>
+      Effect.gen(function* consentRedirect() {
+        const response = yield* send("/consent?client_id=abc&scope=board");
+        const location = new URL(response.headers.get("location") ?? "");
+
+        expect(response.status).toBe(302);
+        expect(location.pathname).toBe("/sign-in");
+        expect(location.searchParams.get("next")).toBe(
+          "/consent?client_id=abc&scope=board"
+        );
+        expect(location.searchParams.has("continue")).toBe(false);
+      })
+  );
 });

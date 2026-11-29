@@ -1377,6 +1377,7 @@ const make = (options: BoardOptions) =>
 
     const webhookCreate = (caller: Actor, input: WebhookInput) =>
       Effect.gen(function* createWebhook() {
+        yield* requirePermission(caller, "*", "manage", "register webhooks");
         yield* validateWebhook(input);
         const generated = Base64Url.encode(yield* random.randomBytes(32));
         const secret = input.secret ?? generated;

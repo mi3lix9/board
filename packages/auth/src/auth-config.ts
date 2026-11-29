@@ -1,5 +1,8 @@
 import { Config, Context, Effect, Layer, Option, Redacted } from "effect";
 
+import { openSignup, signupConfig } from "./signup.js";
+import type { SignupPolicy } from "./signup.js";
+
 export interface GithubCredentials {
   readonly clientId: string;
   readonly clientSecret: Redacted.Redacted;
@@ -10,6 +13,7 @@ export interface AuthSettings {
   readonly github: Option.Option<GithubCredentials>;
   readonly publicUrl: string;
   readonly secret: Redacted.Redacted;
+  readonly signup: SignupPolicy;
 }
 
 const settingsConfig = Config.all({
@@ -18,6 +22,7 @@ const settingsConfig = Config.all({
   githubClientSecret: Config.option(Config.Redacted("GITHUB_CLIENT_SECRET")),
   publicUrl: Config.String("PUBLIC_URL"),
   secret: Config.Redacted("AUTH_SECRET"),
+  signup: signupConfig("closed"),
 });
 
 export const normalizePublicUrl = (value: string) => value.replace(/\/+$/u, "");
@@ -39,6 +44,7 @@ export class AuthConfig extends Context.Service<AuthConfig, AuthSettings>()(
         ),
         publicUrl: normalizePublicUrl(parsed.publicUrl),
         secret: parsed.secret,
+        signup: parsed.signup,
       });
     })
   );
@@ -47,6 +53,7 @@ export class AuthConfig extends Context.Service<AuthConfig, AuthSettings>()(
     readonly databaseUrl?: string;
     readonly publicUrl: string;
     readonly secret: string;
+    readonly signup?: SignupPolicy;
   }) {
     return Layer.succeed(
       AuthConfig,
@@ -58,6 +65,7 @@ export class AuthConfig extends Context.Service<AuthConfig, AuthSettings>()(
         github: Option.none(),
         publicUrl: normalizePublicUrl(input.publicUrl),
         secret: Redacted.make(input.secret),
+        signup: input.signup ?? openSignup,
       })
     );
   }
