@@ -26,7 +26,7 @@ const infrastructure = Layer.unwrap(
       : authLive;
 
     return Board.layer().pipe(
-      Layer.provide(boardLogLayer(config.boardLog)),
+      Layer.provide(boardLogLayer(config.boardLog, config.boardId)),
       Layer.provideMerge(auth)
     );
   })

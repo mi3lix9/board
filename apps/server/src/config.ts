@@ -1,6 +1,7 @@
 import { Config, Context, Effect, Layer, Option } from "effect";
 
 export interface ServerSettings {
+  readonly boardId: string;
   readonly boardLog: "domain" | "memory";
   readonly dev: boolean;
   readonly host: string;
@@ -14,6 +15,7 @@ const DEV_HOST = "127.0.0.1";
 const CONTAINER_HOST = "0.0.0.0";
 
 const settingsConfig = Config.all({
+  boardId: Config.String("BOARD_ID").pipe(Config.withDefault("default")),
   boardLog: Config.Literals(["memory", "domain"], "BOARD_LOG").pipe(
     Config.withDefault("memory" as const)
   ),
@@ -33,6 +35,7 @@ export class ServerConfig extends Context.Service<
       const parsed = yield* settingsConfig;
 
       return ServerConfig.of({
+        boardId: parsed.boardId,
         boardLog: parsed.boardLog,
         dev: parsed.dev,
         host: parsed.dev ? DEV_HOST : CONTAINER_HOST,

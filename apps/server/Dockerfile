@@ -4,6 +4,7 @@ COPY package.json bun.lock bunfig.toml ./
 COPY apps/server/package.json apps/server/package.json
 COPY packages/auth/package.json packages/auth/package.json
 COPY packages/board/package.json packages/board/package.json
+COPY packages/board-log-domain/package.json packages/board-log-domain/package.json
 COPY packages/capability/package.json packages/capability/package.json
 COPY packages/client/package.json packages/client/package.json
 COPY packages/database/package.json packages/database/package.json
@@ -25,6 +26,8 @@ COPY --from=build /app/package.json ./
 COPY --from=build /app/apps/server apps/server
 COPY --from=build /app/packages/auth packages/auth
 COPY --from=build /app/packages/board packages/board
+COPY --from=build /app/packages/board-log-domain packages/board-log-domain
+COPY --from=build /app/skills/board skills/board
 COPY --from=build /app/packages/capability packages/capability
 COPY --from=build /app/packages/database packages/database
 COPY --from=build /app/packages/client packages/client

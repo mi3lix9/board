@@ -13,6 +13,18 @@ export const PUBLIC_URL = "http://board.test";
 
 const SECRET = "test-secret-0123456789-abcdefghijklmnopqrstuvwxyz";
 
+export const infrastructureWith = <E, R>(log: Layer.Layer<BoardLog, E, R>) =>
+  Board.layer().pipe(
+    Layer.provide(log),
+    Layer.provideMerge(
+      authLiveWith(
+        AuthConfig.settings({ publicUrl: PUBLIC_URL, secret: SECRET })
+      )
+    ),
+    Layer.provideMerge(cryptoLayer),
+    Layer.provideMerge(BunServices.layer)
+  );
+
 const infrastructure = Board.layer().pipe(
   Layer.provide(BoardLog.memory),
   Layer.provideMerge(
