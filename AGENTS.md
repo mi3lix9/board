@@ -83,6 +83,9 @@ Workspace `package.json` files declare the pinned stack. [README.md](./README.md
 - **`@mighty-board/flags`**:
   - Path: `packages/flags`
   - Role: Typed flags cartridge: scoped evidence ladders, Config and memory adapters, cartridge-owned Alchemy KV, and a default Durable Object ledger. Core owns declarations and the flag contracts. Only the CLI mounts operator capabilities; its default composition has no live ledger
+- **`@mighty-board/board-log-domain`**:
+  - Path: `packages/board-log-domain`
+  - Role: Durable `BoardLog` adapter. `BoardLogModel` is an Alchemy Domain model: aggregate `BoardLogAggregate` per board (state `{ head }`, command `Append` with `expectedHead`, rejection `HeadMismatch`) plus a passthrough view `BoardFeed`. Events are stored as their encoded JSON. `domain({ boardId })` is the Layer that implements the engine's `BoardLog` port (deterministic `commandId`, read-your-writes `atLeast`, one live read per board fanned out by a `PubSub`). `domainInMemory()` hosts it for tests and local dev; `domainRivet({ pool, main, handler })` and `domainCloudflare()` host it on Rivet or Cloudflare Durable Objects (typechecked here, not run). Tests run the engine's `boardLogConformance` and claim-race properties on `domainInMemory`, under a live clock because Domain's reads wait on real time
 - **`@mighty-board/devtools`**:
   - Path: `packages/devtools`
   - Role: devtools cartridge: `CallLog`, `record`, and the `rat_*` capabilities that list, read, dispatch, replay, and diff capability calls
