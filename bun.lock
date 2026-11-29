@@ -85,6 +85,19 @@
         "vitest": "5.1.0",
       },
     },
+    "packages/board": {
+      "name": "@mighty-board/board",
+      "version": "0.1.0",
+      "dependencies": {
+        "effect": "4.1.4",
+      },
+      "devDependencies": {
+        "@effect/vitest": "4.1.4",
+        "@types/node": "24.19.2",
+        "typescript": "7.0.2",
+        "vitest": "5.1.0",
+      },
+    },
     "packages/capability": {
       "name": "@mighty-board/capability",
       "version": "0.1.0",
@@ -477,6 +490,8 @@
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
 
     "@mighty-board/auth": ["@mighty-board/auth@workspace:packages/auth"],
+
+    "@mighty-board/board": ["@mighty-board/board@workspace:packages/board"],
 
     "@mighty-board/capability": ["@mighty-board/capability@workspace:packages/capability"],
 

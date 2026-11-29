@@ -1,0 +1,132 @@
+import type { Actor, Surface, TaskStateName } from "./schema.ts";
+
+export interface ExternalRef {
+  readonly external: string;
+  readonly provider: string;
+}
+
+export interface MessageState {
+  readonly attachments: readonly string[];
+  readonly at: number;
+  readonly by: Actor;
+  readonly channel: string;
+  deleted: boolean;
+  edited: boolean;
+  readonly externals: ExternalRef[];
+  readonly id: string;
+  readonly labels: Map<string, string>;
+  readonly origin: string;
+  readonly reactions: Map<string, Map<string, Actor>>;
+  readonly re: string | null;
+  readonly replyTo: string | null;
+  readonly seq: bigint;
+  text: string;
+}
+
+export interface ThreadState {
+  lastSeq: bigint;
+  readonly replies: string[];
+  readonly root: string;
+}
+
+export interface ChannelState {
+  readonly createdSeq: bigint;
+  lastSeq: bigint;
+  messages: number;
+  readonly path: string;
+  threads: number;
+}
+
+export interface TaskClaimState {
+  readonly actor: Actor;
+  readonly tokenHash: string;
+  until: number;
+}
+
+export interface TaskState {
+  blocked: { readonly kind: string | null; readonly reason: string } | null;
+  by: Actor;
+  claim: TaskClaimState | null;
+  readonly createdSeq: bigint;
+  epoch: number;
+  for: string | null;
+  readonly id: string;
+  needs: readonly string[];
+  readonly owner: string;
+  reason: string | null;
+  result: string | null;
+  state: TaskStateName;
+}
+
+export interface ActorState {
+  readonly actor: Actor;
+  lastSeen: number;
+  readonly surfaces: Set<Surface>;
+}
+
+export interface LinkState {
+  readonly channel: string;
+  readonly external: string;
+  readonly provider: string;
+}
+
+export interface BoardState {
+  readonly actors: Map<string, ActorState>;
+  readonly channels: Map<string, ChannelState>;
+  head: bigint;
+  readonly links: Map<string, LinkState>;
+  readonly messages: Map<string, MessageState>;
+  readonly tasks: Map<string, TaskState>;
+  readonly threads: Map<string, ThreadState>;
+}
+
+export const emptyState = (): BoardState => ({
+  actors: new Map(),
+  channels: new Map(),
+  head: 0n,
+  links: new Map(),
+  messages: new Map(),
+  tasks: new Map(),
+  threads: new Map(),
+});
+
+const cloneMessage = (message: MessageState): MessageState => ({
+  ...message,
+  externals: [...message.externals],
+  labels: new Map(message.labels),
+  reactions: new Map(
+    [...message.reactions].map(([emoji, actors]) => [emoji, new Map(actors)])
+  ),
+});
+
+export const cloneState = (state: BoardState): BoardState => ({
+  actors: new Map(
+    [...state.actors].map(([key, value]) => [
+      key,
+      { ...value, surfaces: new Set(value.surfaces) },
+    ])
+  ),
+  channels: new Map(
+    [...state.channels].map(([key, value]) => [key, { ...value }])
+  ),
+  head: state.head,
+  links: new Map(state.links),
+  messages: new Map(
+    [...state.messages].map(([key, value]) => [key, cloneMessage(value)])
+  ),
+  tasks: new Map(
+    [...state.tasks].map(([key, value]) => [
+      key,
+      { ...value, claim: value.claim === null ? null : { ...value.claim } },
+    ])
+  ),
+  threads: new Map(
+    [...state.threads].map(([key, value]) => [
+      key,
+      { ...value, replies: [...value.replies] },
+    ])
+  ),
+});
+
+export const linkKey = (provider: string, external: string): string =>
+  `${provider}\u0000${external}`;
