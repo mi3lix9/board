@@ -94,7 +94,7 @@ const discoverKeys = (platform: PlatformSettings) =>
 const makePlatformTokens = Effect.gen(function* makePlatformTokens() {
   const { instance, settings } = yield* Auth;
   const context = yield* Effect.promise(() => instance.$context);
-  const jwksByPlatform = new Map<string, Promise<JWTVerifyGetKey>>();
+  const jwksByPlatform = new Map<string, JWTVerifyGetKey>();
   const creating = yield* Semaphore.make(1);
 
   const keysFor = (platform: PlatformSettings) =>
@@ -102,13 +102,13 @@ const makePlatformTokens = Effect.gen(function* makePlatformTokens() {
       const cached = jwksByPlatform.get(platform.id);
 
       if (cached !== undefined) {
-        return Effect.promise(() => cached);
+        return Effect.succeed(cached);
       }
 
       return discoverKeys(platform).pipe(
         Effect.tap((keys) =>
           Effect.sync(() => {
-            jwksByPlatform.set(platform.id, Promise.resolve(keys));
+            jwksByPlatform.set(platform.id, keys);
           })
         )
       );

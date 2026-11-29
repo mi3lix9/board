@@ -105,7 +105,7 @@ export interface PersonHooks {
   readonly admit: (
     candidate: Candidate,
     platformId: string | undefined
-  ) => Promise<string | null>;
+  ) => Promise<string | undefined>;
   readonly created: () => Promise<void>;
 }
 
@@ -134,7 +134,7 @@ const makeOptions = (settings: AuthSettings, hooks: PersonHooks) =>
               platformOriginOf(context)
             );
 
-            if (refusal !== null) {
+            if (refusal !== undefined) {
               // oxlint-disable-next-line only-throw-error -- Better Auth turns a thrown APIError into the HTTP refusal.
               throw new APIError("FORBIDDEN", { message: refusal });
             }
@@ -255,7 +255,7 @@ export class Auth extends Context.Service<
             ? { allowed: true as const }
             : decideSignup(settings.signup, candidate, await countPeople());
 
-          return decision.allowed ? null : decision.reason;
+          return decision.allowed ? undefined : decision.reason;
         },
         created: () =>
           runPromise(
