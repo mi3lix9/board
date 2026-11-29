@@ -7,6 +7,7 @@ COPY packages/board/package.json packages/board/package.json
 COPY packages/capability/package.json packages/capability/package.json
 COPY packages/client/package.json packages/client/package.json
 COPY packages/database/package.json packages/database/package.json
+COPY packages/sync/package.json packages/sync/package.json
 RUN bun install --frozen-lockfile --ignore-scripts --production --filter @mighty-board/server
 
 FROM oven/bun:1.4.4 AS build
@@ -28,6 +29,7 @@ COPY --from=build /app/packages/board packages/board
 COPY --from=build /app/packages/capability packages/capability
 COPY --from=build /app/packages/database packages/database
 COPY --from=build /app/packages/client packages/client
+COPY --from=build /app/packages/sync packages/sync
 USER bun
 EXPOSE 4100
 CMD ["bun", "apps/server/src/main.ts"]

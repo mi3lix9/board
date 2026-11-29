@@ -274,6 +274,36 @@ export const MessageSyncedEvent = Schema.Struct({
   type: Schema.Literal("message.synced"),
 });
 
+export const WebhookFilterSchema = Schema.Struct({
+  channel: Schema.optionalKey(Schema.String),
+  labels: Schema.optionalKey(Labels),
+  types: Schema.optionalKey(Schema.Array(Schema.String)),
+});
+
+export type WebhookFilter = typeof WebhookFilterSchema.Type;
+
+export const WebhookCreatedEvent = Schema.Struct({
+  ...base,
+  filter: WebhookFilterSchema,
+  secret: Schema.String,
+  type: Schema.Literal("webhook.created"),
+  url: Schema.String,
+  webhook: IdSchema,
+});
+
+export const WebhookDeletedEvent = Schema.Struct({
+  ...base,
+  type: Schema.Literal("webhook.deleted"),
+  webhook: IdSchema,
+});
+
+export const ConsumerAdvancedEvent = Schema.Struct({
+  ...base,
+  consumer: Schema.String,
+  type: Schema.Literal("consumer.advanced"),
+  upTo: Schema.String.check(Schema.isPattern(/^[0-9]{1,30}$/u)),
+});
+
 export const BoardEventSchema = Schema.Union([
   ChannelCreatedEvent,
   MessagePostedEvent,
@@ -301,6 +331,9 @@ export const BoardEventSchema = Schema.Union([
   IntegrationLinkedEvent,
   IntegrationUnlinkedEvent,
   MessageSyncedEvent,
+  WebhookCreatedEvent,
+  WebhookDeletedEvent,
+  ConsumerAdvancedEvent,
 ]);
 
 export type BoardEvent = typeof BoardEventSchema.Type;

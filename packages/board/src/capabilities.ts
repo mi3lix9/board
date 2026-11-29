@@ -10,6 +10,7 @@ import {
   channelList,
   integrationLink,
   integrationList,
+  integrationProviders,
   integrationUnlink,
   me,
   messageDelete,
@@ -33,11 +34,16 @@ import {
   taskRelease,
   taskRenew,
   taskUnblock,
+  telegramSetWebhook,
   threadList,
+  webhookCreate,
+  webhookDelete,
+  webhookList,
 } from "./contracts.ts";
 import { CurrentActor } from "./current-actor.ts";
-import { InvalidRequest } from "./errors.ts";
+import { Forbidden, InvalidRequest } from "./errors.ts";
 import type { BoardError } from "./errors.ts";
+import { Integrations } from "./integrations.ts";
 import type { Actor } from "./schema.ts";
 
 const DEFAULT_PRESENCE_SECONDS = 300;
@@ -165,5 +171,42 @@ export const boardCapabilities = [
   ),
   implement(integrationUnlink, (input) =>
     asCaller((board, caller) => board.integrationUnlink(caller, input))
+  ),
+  implement(integrationProviders, () =>
+    Effect.gen(function* listProviders() {
+      const integrations = yield* Integrations;
+
+      return yield* integrations.providers;
+    })
+  ),
+  implement(telegramSetWebhook, () =>
+    Effect.gen(function* setTelegramWebhook() {
+      const integrations = yield* Integrations;
+      const board = yield* Board;
+      const caller = yield* CurrentActor;
+      const identity = yield* board.me(caller);
+
+      if (
+        !identity.can.some(
+          (grant) => grant.channels === "*" && grant.can.includes("manage")
+        )
+      ) {
+        return yield* new Forbidden({
+          message:
+            "Not allowed to set the Telegram webhook. Fix: ask an owner with manage on every channel.",
+        });
+      }
+
+      return yield* integrations.telegramSetWebhook;
+    })
+  ),
+  implement(webhookCreate, (input) =>
+    asCaller((board, caller) => board.webhookCreate(caller, input))
+  ),
+  implement(webhookList, () =>
+    asCaller((board, caller) => board.webhookList(caller))
+  ),
+  implement(webhookDelete, (input) =>
+    asCaller((board, caller) => board.webhookDelete(caller, input))
   ),
 ] as const;

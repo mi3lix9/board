@@ -1,4 +1,4 @@
-import type { Actor, Surface, TaskStateName } from "./schema.ts";
+import type { Actor, Surface, TaskStateName, WebhookFilter } from "./schema.ts";
 
 export interface ExternalRef {
   readonly external: string;
@@ -70,24 +70,40 @@ export interface LinkState {
   readonly provider: string;
 }
 
+export interface WebhookState {
+  readonly by: Actor;
+  readonly createdAt: number;
+  readonly createdSeq: bigint;
+  readonly filter: WebhookFilter;
+  readonly id: string;
+  readonly secret: string;
+  readonly url: string;
+}
+
 export interface BoardState {
   readonly actors: Map<string, ActorState>;
   readonly channels: Map<string, ChannelState>;
+  readonly cursors: Map<string, bigint>;
+  readonly externals: Map<string, string>;
   head: bigint;
   readonly links: Map<string, LinkState>;
   readonly messages: Map<string, MessageState>;
   readonly tasks: Map<string, TaskState>;
   readonly threads: Map<string, ThreadState>;
+  readonly webhooks: Map<string, WebhookState>;
 }
 
 export const emptyState = (): BoardState => ({
   actors: new Map(),
   channels: new Map(),
+  cursors: new Map(),
+  externals: new Map(),
   head: 0n,
   links: new Map(),
   messages: new Map(),
   tasks: new Map(),
   threads: new Map(),
+  webhooks: new Map(),
 });
 
 const cloneMessage = (message: MessageState): MessageState => ({
@@ -109,6 +125,8 @@ export const cloneState = (state: BoardState): BoardState => ({
   channels: new Map(
     [...state.channels].map(([key, value]) => [key, { ...value }])
   ),
+  cursors: new Map(state.cursors),
+  externals: new Map(state.externals),
   head: state.head,
   links: new Map(state.links),
   messages: new Map(
@@ -126,7 +144,11 @@ export const cloneState = (state: BoardState): BoardState => ({
       { ...value, replies: [...value.replies] },
     ])
   ),
+  webhooks: new Map(state.webhooks),
 });
 
 export const linkKey = (provider: string, external: string): string =>
+  `${provider}\u0000${external}`;
+
+export const externalKey = (provider: string, external: string): string =>
   `${provider}\u0000${external}`;

@@ -2,7 +2,7 @@ import { Match } from "effect";
 
 import { actorId, taskLabel } from "./schema.ts";
 import type { BoardEvent, EventType } from "./schema.ts";
-import { cloneState, emptyState, linkKey } from "./state.ts";
+import { cloneState, emptyState, externalKey, linkKey } from "./state.ts";
 import type {
   BoardState,
   ChannelState,
@@ -248,10 +248,45 @@ const onActorSeen = (state: BoardState, event: Of<"actor.seen">) => {
 };
 
 const onMessageSynced = (state: BoardState, event: Of<"message.synced">) => {
-  state.messages.get(event.message)?.externals.push({
+  const message = state.messages.get(event.message);
+
+  if (message === undefined) {
+    return;
+  }
+
+  message.externals.push({
     external: event.external,
     provider: event.provider,
   });
+  state.externals.set(
+    externalKey(event.provider, event.external),
+    event.message
+  );
+};
+
+const onWebhookCreated = (state: BoardState, event: Of<"webhook.created">) => {
+  state.webhooks.set(event.webhook, {
+    by: event.by,
+    createdAt: event.at,
+    createdSeq: event.seq,
+    filter: event.filter,
+    id: event.webhook,
+    secret: event.secret,
+    url: event.url,
+  });
+};
+
+const onConsumerAdvanced = (
+  state: BoardState,
+  event: Of<"consumer.advanced">
+) => {
+  const known = state.cursors.get(event.consumer) ?? 0n;
+
+  const upTo = BigInt(event.upTo);
+
+  if (upTo > known) {
+    state.cursors.set(event.consumer, upTo);
+  }
 };
 
 const onIntegrationLinked = (
@@ -463,6 +498,9 @@ const stepFor = Match.type<BoardEvent>().pipe(
     "actor.seen": (seen) => (target: BoardState) => {
       onActorSeen(target, seen);
     },
+    "consumer.advanced": (advanced) => (target: BoardState) => {
+      onConsumerAdvanced(target, advanced);
+    },
     "channel.created": (created) => (target: BoardState) => {
       onChannelCreated(target, created);
     },
@@ -537,6 +575,12 @@ const stepFor = Match.type<BoardEvent>().pipe(
     },
     "task.unblocked": (unblocked) => (target: BoardState) => {
       onTaskUnblocked(target, unblocked);
+    },
+    "webhook.created": (created) => (target: BoardState) => {
+      onWebhookCreated(target, created);
+    },
+    "webhook.deleted": (deleted) => (target: BoardState) => {
+      target.webhooks.delete(deleted.webhook);
     },
   })
 );

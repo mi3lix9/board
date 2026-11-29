@@ -4,13 +4,20 @@ import { BunHttpServer, BunRuntime, BunServices } from "@effect/platform-bun";
 import { AuthConfig, authLive, authLiveWith } from "@mighty-board/auth";
 import { Board } from "@mighty-board/board";
 import { Console, Effect, Layer } from "effect";
-import { HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
+import {
+  FetchHttpClient,
+  HttpServer,
+  HttpServerRequest,
+  HttpServerResponse,
+} from "effect/http";
 
 import { composeApp } from "./app.ts";
 import { boardLogLayer } from "./board-log.ts";
 import { ServerConfig } from "./config.ts";
 import { cryptoLayer } from "./crypto.ts";
 import { DEV_SECRET, seedDemo } from "./dev.ts";
+import { integrationSettings } from "./integrations/settings.ts";
+import { Sync } from "./integrations/sync.ts";
 
 const infrastructure = Layer.unwrap(
   Effect.gen(function* selectInfrastructure() {
@@ -25,8 +32,13 @@ const infrastructure = Layer.unwrap(
         )
       : authLive;
 
-    return Board.layer().pipe(
-      Layer.provide(boardLogLayer(config.boardLog)),
+    const settings = yield* integrationSettings(config.publicUrl);
+
+    return Sync.layer(settings).pipe(
+      Layer.provide(FetchHttpClient.layer),
+      Layer.provideMerge(
+        Board.layer().pipe(Layer.provide(boardLogLayer(config.boardLog)))
+      ),
       Layer.provideMerge(auth)
     );
   })

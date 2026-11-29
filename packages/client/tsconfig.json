@@ -6,6 +6,8 @@
       {
         "name": "@effect/language-service",
         "allowedUnstableApis": [
+          "effect/crypto/Mac",
+          "effect/crypto/SecureRandom",
           "effect/http/FetchHttpClient",
           "effect/http/HttpClient",
           "effect/http/HttpClientError",

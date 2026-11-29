@@ -106,6 +106,13 @@ export interface BoardFacade {
     input?: Input<"thread_list">
   ) => Promise<Output<"thread_list">>;
   readonly wait: (input?: Input<"board_wait">) => Promise<Output<"board_wait">>;
+  readonly webhooks: {
+    readonly create: (
+      input: Input<"webhook_create">
+    ) => Promise<Output<"webhook_create">>;
+    readonly delete: (id: string) => Promise<Output<"webhook_delete">>;
+    readonly list: () => Promise<Output<"webhook_list">>;
+  };
 }
 
 const invokeByName = <Name extends OperationName>(
@@ -177,6 +184,11 @@ export const createClient = (options: ClientOptions): BoardFacade => {
     thread: (id) => run((board) => board.message_get({ id })),
     threads: (input) => run((board) => board.thread_list(input ?? {})),
     wait: (input) => run((board) => board.board_wait(input ?? {})),
+    webhooks: {
+      create: (input) => run((board) => board.webhook_create(input)),
+      delete: (id) => run((board) => board.webhook_delete({ id })),
+      list: () => run((board) => board.webhook_list({})),
+    },
   };
 
   return facade;

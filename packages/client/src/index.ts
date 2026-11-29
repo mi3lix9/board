@@ -17,3 +17,9 @@ export type { SseFrame } from "./sse.ts";
 export { createClient } from "./facade.ts";
 
 export type { BoardFacade } from "./facade.ts";
+
+export {
+  verifyWebhook,
+  verifyWebhookEffect,
+  webhookHeaders,
+} from "./webhook.ts";

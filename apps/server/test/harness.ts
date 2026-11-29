@@ -4,10 +4,15 @@ import { Board, BoardLog } from "@mighty-board/board";
 import { Context, Effect, Layer, Option, Schema, Stream } from "effect";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import { HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import { composeApp } from "../src/app.ts";
 import { cryptoLayer } from "../src/crypto.ts";
 import { createPerson } from "../src/dev.ts";
+import { noIntegrations } from "../src/integrations/settings.ts";
+import type { IntegrationSettings } from "../src/integrations/settings.ts";
+import { Sync } from "../src/integrations/sync.ts";
 
 export const PUBLIC_URL = "http://board.test";
 
@@ -24,13 +29,34 @@ const infrastructure = Board.layer().pipe(
 
 type App = Effect.Success<ReturnType<typeof composeApp>>;
 
+const silentPlatform = Layer.succeed(
+  HttpClient.HttpClient,
+  HttpClient.make((request) =>
+    Effect.succeed(
+      HttpClientResponse.fromWeb(request, new Response("{}", { status: 200 }))
+    )
+  )
+);
+
 export class TestApp extends Context.Service<TestApp, App>()(
   "@mighty-board/server/test/TestApp"
 ) {
-  static readonly layer = Layer.effect(
-    TestApp,
-    composeApp({ publicUrl: PUBLIC_URL, webDist: "/nonexistent-web-dist" })
-  ).pipe(Layer.provideMerge(infrastructure));
+  static readonly layerWith = (
+    settings: IntegrationSettings,
+    platform: Layer.Layer<HttpClient.HttpClient>
+  ) =>
+    Layer.effect(
+      TestApp,
+      composeApp({ publicUrl: PUBLIC_URL, webDist: "/nonexistent-web-dist" })
+    ).pipe(
+      Layer.provideMerge(Sync.layer(settings).pipe(Layer.provide(platform))),
+      Layer.provideMerge(infrastructure)
+    );
+
+  static readonly layer = TestApp.layerWith(
+    noIntegrations(PUBLIC_URL),
+    silentPlatform
+  );
 }
 
 const uniqueSuffix = Effect.gen(function* uniqueSuffix() {

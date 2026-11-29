@@ -9,6 +9,7 @@
           "@effect/vitest",
           "effect/Arbitrary",
           "effect/crypto/Digest",
+          "effect/crypto/Mac",
           "effect/crypto/SecureRandom"
         ]
       }
