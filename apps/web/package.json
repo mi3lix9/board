@@ -1,0 +1,39 @@
+{
+  "name": "@mighty-board/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#lib/*": "./src/lib/*.ts",
+    "#ui/*": "./src/ui/*.ts",
+    "#domain/*": "./src/domain/*.ts"
+  },
+  "scripts": {
+    "dev": "vite dev",
+    "preview": "vite preview",
+    "typecheck": "effect-tsrs diagnostics --project tsconfig.json --strict --type-check",
+    "typecheck:tsc": "tsc --noEmit -p tsconfig.json",
+    "typecheck:fast": "tsrs --noEmit -p tsconfig.json",
+    "test": "bunx --bun vitest run",
+    "build": "vite build",
+    "check": "bun run typecheck"
+  },
+  "dependencies": {
+    "@effect/platform-browser": "4.1.4",
+    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@e2cb60ec",
+    "@effect/ui-kit": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@e2cb60ec",
+    "@mighty-board/board": "workspace:*",
+    "effect": "4.1.4",
+    "tailwind-merge": "3.7.1"
+  },
+  "devDependencies": {
+    "@effect/vitest": "4.1.4",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "24.19.2",
+    "jsdom": "31.0.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2",
+    "vite": "8.3.8",
+    "vitest": "5.1.0"
+  }
+}
