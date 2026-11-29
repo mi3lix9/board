@@ -50,6 +50,7 @@ const surfaceConstructorNames = new Set([
 ]);
 
 const browserContractModules = new Set([
+  "packages/board/contracts",
   "packages/capability/rpc-group",
   "packages/capability/web-mcp",
   "packages/core/contracts",
@@ -984,7 +985,7 @@ const noBrowserServerImports = defineRule({
     },
     messages: {
       capabilityImport:
-        "Feature and client modules can import only browser-safe contract entry points. Capability handlers and domain implementation would ship server code to the browser. Fix: import from `@mighty-board/core/contracts`, `@mighty-board/capability/rpc-group`, or `@mighty-board/capability/web-mcp`, and reach the handler through the `RpcClient`.",
+        "Feature and client modules can import only browser-safe contract entry points. Capability handlers and domain implementation would ship server code to the browser. Fix: import from `@mighty-board/core/contracts`, `@mighty-board/board/contracts`, `@mighty-board/capability/rpc-group`, or `@mighty-board/capability/web-mcp`, and reach the handler through the `RpcClient`.",
       serverImport:
         "Feature and client modules cannot import Node, Alchemy, Worker, infra, or server-only modules. The browser bundle would fail to build or leak server code. Fix: put the work behind a capability and call it from a named `Command.define` in `apps/web/src/client`.",
     },

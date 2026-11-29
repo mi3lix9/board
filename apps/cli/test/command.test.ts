@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
+import { boardContracts } from "@mighty-board/board/contracts";
 
 import { rootCommand } from "../src/command.js";
 import { commandCapabilities } from "../src/surfaces.js";
@@ -15,6 +16,20 @@ describe("command registration", () => {
 
     expect(
       rootCommand.subcommands.flatMap((group) => group.commands)
-    ).toHaveLength(commandCapabilities.length + 3);
+    ).toHaveLength(commandCapabilities.length + 4);
+  });
+
+  it("registers every board operation under the board group", () => {
+    const board = rootCommand.subcommands
+      .flatMap((group) => group.commands)
+      .find((command) => command.name === "board");
+
+    const names = board?.subcommands.flatMap((group) =>
+      group.commands.map((command) => command.name)
+    );
+
+    expect(names?.toSorted()).toEqual(
+      boardContracts.map((contract) => contract.name).toSorted()
+    );
   });
 });

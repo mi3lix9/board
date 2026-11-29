@@ -180,6 +180,9 @@ const parameterizedReadBoundaries = new Map(
     "apps/web/test/reader-worker-first-head.test.ts":
       hashed("apps/web/dist/**"),
     "apps/web/test/tube.pages.test.ts": hashed("apps/web/dist/**"),
+    "apps/server/src/static-files.ts": unbounded(
+      "The static file server reads from the configured web build directory"
+    ),
     "packages/core/src/file-inspector.ts": unbounded(
       "The file-inspection port accepts a caller-selected path"
     ),

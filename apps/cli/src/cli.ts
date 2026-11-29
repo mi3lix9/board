@@ -7,6 +7,7 @@ import { FlagActor } from "@mighty-board/core/flag-control";
 import { eventFlags, Flags } from "@mighty-board/core/flags";
 import { Console, Effect, Layer } from "effect";
 
+import { RemoteBoard } from "./board-command.js";
 import { runCommand } from "./command.js";
 
 const program = runCommand(process.argv.slice(2)).pipe(
@@ -19,6 +20,7 @@ const program = runCommand(process.argv.slice(2)).pipe(
     Layer.mergeAll(
       Layer.provideMerge(FileInspector.layer, BunServices.layer),
       Flags.defaults(eventFlags),
+      RemoteBoard.layer,
       Approval.denyAll
     )
   )

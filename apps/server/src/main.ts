@@ -1,0 +1,77 @@
+#!/usr/bin/env bun
+
+import { BunHttpServer, BunRuntime, BunServices } from "@effect/platform-bun";
+import { AuthConfig, authLive, authLiveWith } from "@mighty-board/auth";
+import { Board } from "@mighty-board/board";
+import { Console, Effect, Layer } from "effect";
+import { HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
+
+import { composeApp } from "./app.ts";
+import { boardLogLayer } from "./board-log.ts";
+import { ServerConfig } from "./config.ts";
+import { cryptoLayer } from "./crypto.ts";
+import { DEV_SECRET, seedDemo } from "./dev.ts";
+
+const infrastructure = Layer.unwrap(
+  Effect.gen(function* selectInfrastructure() {
+    const config = yield* ServerConfig;
+
+    const auth = config.dev
+      ? authLiveWith(
+          AuthConfig.settings({
+            publicUrl: config.publicUrl,
+            secret: DEV_SECRET,
+          })
+        )
+      : authLive;
+
+    return Board.layer().pipe(
+      Layer.provide(boardLogLayer(config.boardLog)),
+      Layer.provideMerge(auth)
+    );
+  })
+).pipe(
+  Layer.provideMerge(cryptoLayer),
+  Layer.provideMerge(ServerConfig.layer),
+  Layer.provideMerge(BunServices.layer)
+);
+
+const serve = Effect.gen(function* serveBoard() {
+  const config = yield* ServerConfig;
+  const app = yield* composeApp(config);
+
+  if (config.dev) {
+    const demo = yield* seedDemo(config.publicUrl);
+
+    yield* Console.log(
+      [
+        "mighty-board dev mode (local only)",
+        `  url:      ${config.publicUrl}`,
+        `  person:   ${demo.email} / ${demo.password}`,
+        `  token:    ${demo.token}`,
+        `  try:      curl -s ${config.publicUrl}/api/v1/me -X POST -H 'content-type: application/json' -H 'authorization: Bearer ${demo.token}' -d '{}'`,
+      ].join("\n")
+    );
+  }
+
+  const handler = Effect.gen(function* handleRequest() {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const web = yield* HttpServerRequest.toWeb(request);
+
+    return HttpServerResponse.fromWeb(yield* app.handle(web));
+  }).pipe(Effect.orDie);
+
+  yield* Console.log(
+    `mighty-board listening on http://${config.host}:${String(config.port)}`
+  );
+
+  return yield* Layer.launch(
+    HttpServer.serve(handler).pipe(
+      Layer.provide(
+        BunHttpServer.layer({ hostname: config.host, port: config.port })
+      )
+    )
+  );
+});
+
+BunRuntime.runMain(serve.pipe(Effect.scoped, Effect.provide(infrastructure)));
