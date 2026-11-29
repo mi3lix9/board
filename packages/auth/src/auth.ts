@@ -236,11 +236,14 @@ export class Auth extends Context.Service<
       const instance = makeInstance(settings, database, {
         // @effect-diagnostics-next-line asyncFunction:off -- Better Auth's databaseHooks are Promise-returning callbacks.
         admit: async (candidate, platformId) => {
-          const openPlatform =
-            platformId !== undefined &&
-            platformById(settings.platforms, platformId)?.signup === "open";
+          const platform =
+            platformId === undefined
+              ? undefined
+              : platformById(settings.platforms, platformId);
 
-          if (platformId === undefined && isPlaceholderEmail(candidate.email)) {
+          const openPlatform = platform?.signup === "open";
+
+          if (platform === undefined && isPlaceholderEmail(candidate.email)) {
             return `${candidate.email} is reserved for people who sign in through a platform in \`AUTH_PLATFORMS\`. Taking it would lock that person out. Fix: sign up with your own email address.`;
           }
 

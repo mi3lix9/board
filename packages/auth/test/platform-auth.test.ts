@@ -162,6 +162,19 @@ const oidcLogin = Effect.fnUntraced(function* oidcLogin(
   return { cookie: cookieOf(finished), finished };
 });
 
+const idTokenSignIn = (
+  fake: FakePlatformServer,
+  provider: string,
+  sub: string
+) =>
+  fake
+    .mint(identityOf(sub, "ivan", true), { audience: fake.clientId })
+    .pipe(
+      Effect.flatMap((token) =>
+        sendJson("/api/auth/sign-in/social", { idToken: { token }, provider })
+      )
+    );
+
 const tamper = (token: string) => {
   const [header = "", payload = "", signature = ""] = token.split(".");
   const index = 10;
@@ -488,6 +501,32 @@ it.layer(live)("platform sign-in and tokens", (suite) => {
         expect(user?.email.endsWith("@jaicome.platform.invalid")).toBe(true);
         expect(user?.emailVerified).toBe(false);
         expect(user?.name).toBe("claimer");
+      })
+  );
+
+  suite.effect(
+    "an ID-token sign-in follows its platform's sign-up setting on a closed board",
+    () =>
+      Effect.gen(function* idTokenSignUp() {
+        const { jaicome, netzero } = yield* Platforms;
+
+        const open = yield* idTokenSignIn(
+          jaicome,
+          "jaicome",
+          "sub-idtoken-open"
+        );
+
+        const policy = yield* idTokenSignIn(
+          netzero,
+          "netzero",
+          "sub-idtoken-policy"
+        );
+
+        const principal = yield* resolveWith({ cookie: cookieOf(open) });
+
+        expect(open.status).toBe(200);
+        expect(principal.kind).toBe("person");
+        expect(policy.status).toBe(403);
       })
   );
 

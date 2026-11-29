@@ -27,7 +27,10 @@ export interface SendInit {
 }
 
 export type JsonBody = Readonly<
-  Record<string, string | readonly string[] | undefined>
+  Record<
+    string,
+    string | readonly string[] | Readonly<Record<string, string>> | undefined
+  >
 >;
 
 export const send = Effect.fnUntraced(function* send(
