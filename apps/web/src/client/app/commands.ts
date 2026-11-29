@@ -1,6 +1,8 @@
-/* oxlint-disable max-classes-per-file -- Each Command.Service is a class; the app root runs all six and they share one capture pattern. */
+/* oxlint-disable max-classes-per-file -- Each Command.Service is a class; the app root runs all eight and they share one capture pattern. */
 import { Command } from "@effect/ui";
 import { Effect, Match, Redacted, Schema } from "effect";
+
+import { platformCallbackURL } from "#lib/safe-next";
 
 import { taskRef } from "../../domain/board-selectors.ts";
 import { BoardClient } from "../board-client.ts";
@@ -141,6 +143,54 @@ export class SignIn extends Command.Service<SignIn>()("board/SignIn", {
             onFailure: (error) =>
               AppMessage.FailedSignIn({ message: error.message }),
             onSuccess: (me) => AppMessage.SucceededSignIn({ actor: me.actor }),
+          })
+        );
+    })
+  );
+}
+
+export class LoadPlatforms extends Command.Service<LoadPlatforms>()(
+  "board/LoadPlatforms",
+  {
+    args: {},
+    success: AppMessage,
+  }
+) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* captureClient() {
+      const client = yield* BoardClient;
+
+      return () =>
+        client.platforms.pipe(
+          Effect.orElseSucceed(() => []),
+          Effect.map((platforms) => AppMessage.LoadedPlatforms({ platforms }))
+        );
+    })
+  );
+}
+
+export class StartPlatformSignIn extends Command.Service<StartPlatformSignIn>()(
+  "board/StartPlatformSignIn",
+  {
+    args: { next: Schema.NullOr(Schema.String), providerId: Schema.String },
+    success: AppMessage,
+  }
+) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* captureClient() {
+      const client = yield* BoardClient;
+
+      return ({ next, providerId }) =>
+        Effect.sync(() =>
+          platformCallbackURL(next, window.location.origin)
+        ).pipe(
+          Effect.flatMap((callbackURL) =>
+            client.platformSignIn({ callbackURL, providerId })
+          ),
+          Effect.match({
+            onFailure: (error) =>
+              AppMessage.FailedSignIn({ message: error.message }),
+            onSuccess: (url) => AppMessage.LeavingForPlatform({ url }),
           })
         );
     })

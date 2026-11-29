@@ -57,6 +57,8 @@ export const makeDemoClient = Effect.gen(function* makeDemoClient() {
       .pipe(Effect.map((me) => ({ actor: me.actor, display: me.display }))),
     messages: (input) => call(board.messages(demoMe, input)),
     mode: "demo",
+    platformSignIn: () => Effect.fail(notInDemo("Signing in with a platform")),
+    platforms: Effect.succeed([]),
     post: (input) => touched(call(board.post(demoMe, input))),
     presenceList: board.presenceList(demoMe, 900),
     react: (input) => touched(call(board.react(demoMe, input))),

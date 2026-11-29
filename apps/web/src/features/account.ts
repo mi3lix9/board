@@ -1,5 +1,6 @@
 import { AppMessage } from "../client/app/model.ts";
 import type { AppModel } from "../client/app/model.ts";
+import type { Platform } from "../client/board-client.ts";
 import { Section, ago, navHref } from "./parts.ts";
 import type { H } from "./parts.ts";
 
@@ -10,6 +11,40 @@ const submitLabel = (model: AppModel): string => {
 
   return model.signIn.creating ? "Create account" : "Sign in";
 };
+
+export const platformsShown = (model: AppModel): readonly Platform[] =>
+  model.mode === "demo" ? [] : (model.platforms ?? []);
+
+export const PlatformChoices = (
+  h: H,
+  platforms: readonly Platform[],
+  busy: string | null,
+  blocked: boolean
+) =>
+  platforms.length > 0 &&
+  h.div.class("platforms").children(
+    h.ul.attrs({ "aria-label": "Sign in with a platform" }).children(
+      ...platforms.map((platform) =>
+        h.li.key(platform.id).children(
+          h.button
+            .class("btn w-full py-1.5")
+            .attrs({
+              "aria-busy": busy === platform.id ? "true" : "false",
+              "data-platform": platform.id,
+              type: "button",
+            })
+            .disabled(blocked || busy !== null)
+            .on("click", AppMessage.ClickedPlatform({ id: platform.id }))
+            .children(
+              busy === platform.id
+                ? `Opening ${platform.name}…`
+                : `Continue with ${platform.name}`
+            )
+        )
+      )
+    ),
+    h.p.class("divider").attrs({ role: "separator" }).children(h.span("or"))
+  );
 
 export const SignInPage = (h: H, model: AppModel) =>
   h.main.class("signin").children(
@@ -31,6 +66,12 @@ export const SignInPage = (h: H, model: AppModel) =>
               "This is the demo: the board runs in this tab and you are ada. ",
               h.a.attrs({ href: navHref.needs }).children("Open the board")
             ),
+        PlatformChoices(
+          h,
+          platformsShown(model),
+          model.signIn.platform,
+          model.signIn.submitting
+        ),
         model.signIn.creating &&
           h.label.class("field").children(
             h.span("name"),
@@ -79,7 +120,7 @@ export const SignInPage = (h: H, model: AppModel) =>
         h.button
           .class("btn primary w-full py-1.5")
           .attrs({ type: "submit" })
-          .disabled(model.signIn.submitting)
+          .disabled(model.signIn.submitting || model.signIn.platform !== null)
           .children(submitLabel(model)),
         h.p.class("note mt-4").children(
           model.signIn.creating ? "Have an account? " : "No account? ",

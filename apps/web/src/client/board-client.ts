@@ -39,6 +39,13 @@ export const ApiTokenSchema = Schema.Struct({
 
 export type ApiToken = typeof ApiTokenSchema.Type;
 
+export const PlatformSchema = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+});
+
+export type Platform = typeof PlatformSchema.Type;
+
 export const BoardModeSchema = Schema.Literals(["demo", "remote"]);
 
 export type BoardMode = typeof BoardModeSchema.Type;
@@ -69,6 +76,11 @@ export interface BoardClientService {
     { readonly cursor: string; readonly messages: readonly MessageView[] }
   >;
   readonly mode: BoardMode;
+  readonly platformSignIn: Call<
+    { readonly callbackURL: string; readonly providerId: string },
+    string
+  >;
+  readonly platforms: Effect.Effect<readonly Platform[], BoardClientError>;
   readonly post: Call<PostInput, MessageView>;
   readonly presenceList: Effect.Effect<readonly Presence[], BoardClientError>;
   readonly react: Call<
@@ -145,6 +157,8 @@ export interface BoardClientService {
 
 export type AccountMethods =
   | "me"
+  | "platformSignIn"
+  | "platforms"
   | "signIn"
   | "signUp"
   | "tokenCreate"

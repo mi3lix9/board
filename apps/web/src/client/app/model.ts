@@ -4,7 +4,11 @@ import { Schema } from "effect";
 
 import { BoardViewSchema } from "../../domain/board-view.ts";
 import { AppRoute } from "../../routes.ts";
-import { ApiTokenSchema, BoardModeSchema } from "../board-client.ts";
+import {
+  ApiTokenSchema,
+  BoardModeSchema,
+  PlatformSchema,
+} from "../board-client.ts";
 
 export const BoardAction = UiSchema.TaggedEnum({
   Assign: { for: Schema.NullOr(Schema.String), id: Schema.String },
@@ -68,6 +72,7 @@ export const SignInFormSchema = Schema.Struct({
   name: Schema.String,
   error: Schema.NullOr(Schema.String),
   password: Schema.String,
+  platform: Schema.NullOr(Schema.String),
   submitting: Schema.Boolean,
 });
 
@@ -102,6 +107,7 @@ export const AppModelSchema = Schema.Struct({
   notices: Schema.Array(NoticeSchema),
   now: Schema.Finite,
   pending: Schema.NullOr(Schema.Literals(["g", "x"])),
+  platforms: Schema.NullOr(Schema.Array(PlatformSchema)),
   route: AppRoute,
   signIn: SignInFormSchema,
   theme: ThemeSchema,
@@ -130,6 +136,7 @@ export const AppMessage = UiSchema.TaggedEnum({
   ClickedSignUpToggle: {},
   ChangedTokenName: { value: Schema.String },
   ClickedAction: { action: BoardAction },
+  ClickedPlatform: { id: Schema.String },
   ClickedCloseDialog: {},
   ClickedCloseHelp: {},
   ClickedDismissNotice: { id: Schema.Finite },
@@ -143,7 +150,9 @@ export const AppMessage = UiSchema.TaggedEnum({
   FailedBoardAction: { code: Schema.String, message: Schema.String },
   FailedSignIn: { message: Schema.String },
   FailedTokens: { message: Schema.String },
+  LeavingForPlatform: { url: Schema.String },
   LoadedMe: { actor: ActorSchema },
+  LoadedPlatforms: { platforms: Schema.Array(PlatformSchema) },
   LoadedTokens: { list: Schema.Array(ApiTokenSchema) },
   PressedKey: {
     editable: Schema.Boolean,

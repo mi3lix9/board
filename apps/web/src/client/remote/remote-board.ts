@@ -9,8 +9,17 @@ import {
   HttpClientResponse,
 } from "effect/http";
 
-import { BoardClient, BoardClientError } from "../board-client.ts";
-import type { ApiToken, BoardClientService, MeValue } from "../board-client.ts";
+import {
+  BoardClient,
+  BoardClientError,
+  PlatformSchema,
+} from "../board-client.ts";
+import type {
+  ApiToken,
+  BoardClientService,
+  MeValue,
+  Platform,
+} from "../board-client.ts";
 import { RemoteOperations, rpcOperations } from "./operations.ts";
 
 const SessionSchema = Schema.Struct({
@@ -71,6 +80,24 @@ const decodeErrorFrame = Schema.decodeUnknownEffect(
 
 const EVENTS_PATH = "/api/v1/events";
 
+const PlatformList = Schema.Array(PlatformSchema);
+
+const PlatformRedirect = Schema.Struct({ url: Schema.String });
+
+export const listPlatforms = (
+  http: HttpClient.HttpClient
+): Effect.Effect<readonly Platform[], BoardClientError> =>
+  http.get("/api/auth/platforms").pipe(
+    Effect.flatMap((response) =>
+      response.status === 404
+        ? Effect.succeed<readonly Platform[]>([])
+        : HttpClientResponse.filterStatusOk(response).pipe(
+            Effect.flatMap(HttpClientResponse.schemaBodyJson(PlatformList))
+          )
+    ),
+    Effect.mapError(transport("Listing sign-in platforms"))
+  );
+
 export const eventStream = (
   http: HttpClient.HttpClient,
   after: string
@@ -107,7 +134,8 @@ export const eventStream = (
   );
 
 export const makeRemoteClient = Effect.gen(function* makeRemote() {
-  const http = (yield* HttpClient.HttpClient).pipe(HttpClient.filterStatusOk);
+  const base = yield* HttpClient.HttpClient;
+  const http = base.pipe(HttpClient.filterStatusOk);
   const operations = yield* RemoteOperations;
 
   const session = http.get("/api/auth/get-session").pipe(
@@ -136,6 +164,13 @@ export const makeRemoteClient = Effect.gen(function* makeRemote() {
     events: (after) => eventStream(http, after),
     me: session,
     mode: "remote",
+    platformSignIn: ({ callbackURL, providerId }) =>
+      postJson("/api/auth/sign-in/oauth2", { callbackURL, providerId }).pipe(
+        Effect.flatMap(HttpClientResponse.schemaBodyJson(PlatformRedirect)),
+        Effect.map((answer) => answer.url),
+        Effect.mapError(transport("Starting the platform sign-in"))
+      ),
+    platforms: listPlatforms(base),
     signIn: ({ email, password }) =>
       postJson("/api/auth/sign-in/email", { email, password }).pipe(
         Effect.mapError(transport("Signing in")),
