@@ -106,6 +106,7 @@ export {
   MessagePostedEvent,
   MessageSyncedEvent,
   ConsumerAdvancedEvent,
+  InboundReceivedEvent,
   PermissionSchema,
   ReactionAddedEvent,
   ReactionRemovedEvent,
@@ -151,7 +152,13 @@ export type {
   WebhookFilter,
 } from "./schema.ts";
 
-export { cloneState, emptyState, externalKey, linkKey } from "./state.ts";
+export {
+  cloneState,
+  emptyState,
+  externalKey,
+  inboundKey,
+  linkKey,
+} from "./state.ts";
 
 export type {
   ActorState,

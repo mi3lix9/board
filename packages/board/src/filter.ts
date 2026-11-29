@@ -96,10 +96,13 @@ export const eventChannel = (
 export const isBookkeeping = (event: BoardEvent): boolean =>
   event.type === "task.renewed" ||
   event.type === "actor.seen" ||
-  event.type === "consumer.advanced";
+  event.type === "consumer.advanced" ||
+  event.type === "inbound.received";
 
 export const isPrivate = (event: BoardEvent): boolean =>
-  event.type === "webhook.created" || event.type === "webhook.deleted";
+  event.type === "webhook.created" ||
+  event.type === "webhook.deleted" ||
+  event.type === "inbound.received";
 
 export const matchesEvent = (
   filter: EventFilter,

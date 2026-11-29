@@ -15,12 +15,22 @@ import {
   WEBHOOK_EVENT_HEADER,
   WEBHOOK_SIGNATURE_HEADER,
 } from "@mighty-board/board/webhook-signature";
-import { Duration, Effect, Schedule, Schema, Stream } from "effect";
+import {
+  Duration,
+  Effect,
+  Fiber,
+  Ref,
+  Schedule,
+  Schema,
+  Scope,
+  Stream,
+} from "effect";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import type * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
 import { progressFrom } from "./progress.ts";
+import type { Progress } from "./progress.ts";
 
 export interface WebhookWorkerOptions {
   readonly backoff: Duration.Input;
@@ -34,6 +44,7 @@ const ATTEMPT_TIMEOUT = Duration.seconds(10);
 const SKIPPED = new Set([
   "actor.seen",
   "consumer.advanced",
+  "inbound.received",
   "task.renewed",
   "webhook.created",
   "webhook.deleted",
@@ -66,59 +77,54 @@ interface Target {
   readonly url: string;
 }
 
-const targetsOf = (
+const matchesHook = (
   board: BoardService,
   state: BoardState,
+  hook: WebhookState,
   event: BoardEvent
-): readonly Target[] => {
+): boolean => {
   if (SKIPPED.has(event.type)) {
-    return [];
+    return false;
+  }
+
+  const { channel: pattern, labels, types } = hook.filter;
+
+  if (
+    cursorOf(state, hook) >= event.seq ||
+    (types !== undefined && !types.includes(event.type))
+  ) {
+    return false;
   }
 
   const channel = eventChannel(state, event);
 
-  return [...state.webhooks.values()].flatMap((hook): Target[] => {
-    const { channel: pattern, labels, types } = hook.filter;
-    const target = { id: hook.id, secret: hook.secret, url: hook.url };
+  if (channel === undefined) {
+    return types?.includes(event.type) === true;
+  }
 
-    if (
-      cursorOf(state, hook) >= event.seq ||
-      (types !== undefined && !types.includes(event.type))
-    ) {
-      return [];
-    }
-
-    if (channel === undefined) {
-      return types?.includes(event.type) === true ? [target] : [];
-    }
-
-    return board.canRead(hook.by.principal, channel) &&
-      matchesEvent({ channel: pattern, labels }, state, event)
-      ? [target]
-      : [];
-  });
+  return (
+    board.canRead(hook.by.principal, channel) &&
+    matchesEvent({ channel: pattern, labels }, state, event)
+  );
 };
 
 export const startWebhookDelivery = (options: WebhookWorkerOptions) =>
   Effect.gen(function* startWebhookWorker() {
     const { board, http } = options;
     const random = yield* SecureRandom.SecureRandom;
+    const scope = yield* Scope.Scope;
 
-    const start = yield* board.inspect((state) => {
-      let lowest = state.head;
+    const origin = yield* board.inspect((state) => ({
+      head: state.head,
+      hooks: [...state.webhooks.values()],
+    }));
 
-      for (const hook of state.webhooks.values()) {
-        const at = cursorOf(state, hook);
-
-        if (at < lowest) {
-          lowest = at;
-        }
-      }
-
-      return lowest;
-    });
-
-    const progress = yield* progressFrom(start);
+    const workers = yield* Ref.make(
+      new Map<
+        string,
+        { readonly fiber: Fiber.Fiber<void>; readonly progress: Progress }
+      >()
+    );
 
     const post = (
       target: Target,
@@ -152,9 +158,9 @@ export const startWebhookDelivery = (options: WebhookWorkerOptions) =>
 
     const deliver = Effect.fn("webhooks.deliver")(function* deliver(
       target: Target,
-      event: BoardEvent,
-      body: string
+      event: BoardEvent
     ) {
+      const body = yield* encodeEvent(event).pipe(Effect.orDie);
       const delivery = yield* random.uuidV7();
 
       yield* post(target, event, body, delivery).pipe(
@@ -175,39 +181,99 @@ export const startWebhookDelivery = (options: WebhookWorkerOptions) =>
     });
 
     const handle = Effect.fn("webhooks.handle")(function* handle(
+      hookId: string,
       event: BoardEvent
     ) {
-      const targets = yield* board.inspect((state) =>
-        targetsOf(board, state, event)
-      );
+      const target = yield* board.inspect((state): Target | undefined => {
+        const hook = state.webhooks.get(hookId);
 
-      if (targets.length === 0) {
-        return;
-      }
-
-      const body = yield* encodeEvent(event).pipe(Effect.orDie);
-
-      yield* Effect.forEach(targets, (target) => deliver(target, event, body), {
-        concurrency: "unbounded",
-        discard: true,
+        return hook !== undefined && matchesHook(board, state, hook, event)
+          ? { id: hook.id, secret: hook.secret, url: hook.url }
+          : undefined;
       });
+
+      if (target !== undefined) {
+        yield* deliver(target, event);
+      }
     });
 
-    yield* board.tail(start).pipe(
-      Stream.runForEach((event) =>
-        handle(event).pipe(
-          Effect.catchCause((cause) =>
-            Effect.logError("webhook delivery failed for an event", cause)
+    const startWorker = (hook: WebhookState, at: bigint) =>
+      Effect.gen(function* forkWorker() {
+        const progress = yield* progressFrom(at);
+
+        const fiber = yield* board.tail(at).pipe(
+          Stream.runForEach((event) =>
+            handle(hook.id, event).pipe(
+              Effect.catchCause((cause) =>
+                Effect.logError(
+                  `webhook ${hook.id} delivery failed for an event`,
+                  cause
+                )
+              ),
+              Effect.andThen(progress.advance(event.seq))
+            )
           ),
-          Effect.andThen(progress.advance(event.seq))
-        )
-      ),
-      Effect.forkScoped
+          Effect.forkIn(scope)
+        );
+
+        yield* Ref.update(workers, (current) =>
+          new Map(current).set(hook.id, { fiber, progress })
+        );
+      });
+
+    yield* Effect.forEach(
+      origin.hooks,
+      (hook) =>
+        board
+          .inspect((state) => cursorOf(state, hook))
+          .pipe(Effect.flatMap((at) => startWorker(hook, at))),
+      { discard: true }
     );
 
-    const caughtUp = board
-      .inspect((state) => state.head)
-      .pipe(Effect.flatMap(progress.reached));
+    const stop = (hookId: string) =>
+      Ref.modify(workers, (current) => {
+        const next = new Map(current);
+        next.delete(hookId);
+
+        return [current.get(hookId), next] as const;
+      }).pipe(
+        Effect.flatMap((worker) =>
+          worker === undefined ? Effect.void : Fiber.interrupt(worker.fiber)
+        )
+      );
+
+    const supervise = (event: BoardEvent) => {
+      if (event.type === "webhook.created") {
+        return board
+          .inspect((state) => state.webhooks.get(event.webhook))
+          .pipe(
+            Effect.flatMap((hook) =>
+              hook === undefined
+                ? Effect.void
+                : startWorker(hook, hook.createdSeq)
+            )
+          );
+      }
+
+      return event.type === "webhook.deleted"
+        ? stop(event.webhook)
+        : Effect.void;
+    };
+
+    yield* board
+      .tail(origin.head)
+      .pipe(Stream.runForEach(supervise), Effect.forkIn(scope));
+
+    const caughtUp = Effect.gen(function* settleWebhooks() {
+      const head = yield* board.inspect((state) => state.head);
+      const active = yield* Ref.get(workers);
+
+      yield* Effect.forEach(
+        active.values(),
+        ({ progress }) => progress.reached(head),
+        { concurrency: "unbounded", discard: true }
+      );
+    });
 
     return { caughtUp };
   });

@@ -2,7 +2,13 @@ import { Match } from "effect";
 
 import { actorId, taskLabel } from "./schema.ts";
 import type { BoardEvent, EventType } from "./schema.ts";
-import { cloneState, emptyState, externalKey, linkKey } from "./state.ts";
+import {
+  cloneState,
+  emptyState,
+  externalKey,
+  inboundKey,
+  linkKey,
+} from "./state.ts";
 import type {
   BoardState,
   ChannelState,
@@ -503,6 +509,9 @@ const stepFor = Match.type<BoardEvent>().pipe(
     },
     "channel.created": (created) => (target: BoardState) => {
       onChannelCreated(target, created);
+    },
+    "inbound.received": (received) => (target: BoardState) => {
+      target.inbound.add(inboundKey(received.key, received.dedupeId));
     },
     "integration.linked": (linked) => (target: BoardState) => {
       onIntegrationLinked(target, linked);

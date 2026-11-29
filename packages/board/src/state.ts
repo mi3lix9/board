@@ -86,6 +86,7 @@ export interface BoardState {
   readonly cursors: Map<string, bigint>;
   readonly externals: Map<string, string>;
   head: bigint;
+  readonly inbound: Set<string>;
   readonly links: Map<string, LinkState>;
   readonly messages: Map<string, MessageState>;
   readonly tasks: Map<string, TaskState>;
@@ -99,6 +100,7 @@ export const emptyState = (): BoardState => ({
   cursors: new Map(),
   externals: new Map(),
   head: 0n,
+  inbound: new Set(),
   links: new Map(),
   messages: new Map(),
   tasks: new Map(),
@@ -128,6 +130,7 @@ export const cloneState = (state: BoardState): BoardState => ({
   cursors: new Map(state.cursors),
   externals: new Map(state.externals),
   head: state.head,
+  inbound: new Set(state.inbound),
   links: new Map(state.links),
   messages: new Map(
     [...state.messages].map(([key, value]) => [key, cloneMessage(value)])
@@ -146,6 +149,9 @@ export const cloneState = (state: BoardState): BoardState => ({
   ),
   webhooks: new Map(state.webhooks),
 });
+
+export const inboundKey = (provider: string, dedupeId: string): string =>
+  `${provider}\u0000${dedupeId}`;
 
 export const linkKey = (provider: string, external: string): string =>
   `${provider}\u0000${external}`;

@@ -6,16 +6,14 @@ import {
   systemActor,
 } from "@mighty-board/board";
 import type { IntegrationsService, ProviderInfo } from "@mighty-board/board";
-import type { InboundEvent } from "@mighty-board/sync/inbound-event";
 import type { Provider } from "@mighty-board/sync/provider";
 import { setWebhook } from "@mighty-board/sync/telegram";
-import { Context, Effect, Layer, Match, Queue, Ref, Semaphore } from "effect";
+import { Context, Effect, Layer, Match, Semaphore } from "effect";
 import * as HttpClient from "effect/http/HttpClient";
 
 import { errorResponse } from "../error-envelope.ts";
-import { applyInbound } from "./inbound.ts";
+import { encodeInbound, startInboundSync } from "./inbound.ts";
 import { startOutboundSync } from "./outbound.ts";
-import { progressFrom } from "./progress.ts";
 import type { IntegrationSettings } from "./settings.ts";
 import { startWebhookDelivery } from "./webhooks.ts";
 
@@ -47,10 +45,6 @@ const make = (settings: IntegrationSettings) =>
   Effect.gen(function* makeSync() {
     const board = yield* Board;
     const http = yield* HttpClient.HttpClient;
-    const lock = yield* Semaphore.make(1);
-    const inboundQueue = yield* Queue.unbounded<InboundEvent>();
-    const enqueued = yield* Ref.make(0n);
-    const inboundDone = yield* progressFrom(0n);
 
     const providers = new Map<string, Provider>(
       settings.providers.map((provider) => [provider.key, provider])
@@ -86,46 +80,25 @@ const make = (settings: IntegrationSettings) =>
       { discard: true }
     );
 
-    const processInbound = (event: InboundEvent) =>
-      applyInbound(board, event).pipe(
-        Effect.retry({ times: 2 }),
-        Effect.matchEffect({
-          onFailure: (failure) =>
-            Effect.logWarning(
-              `inbound ${event.key} ${event.kind} ${event.dedupeId} was dropped: ${failure.message}`
-            ),
-          onSuccess: (outcome) =>
-            Effect.logDebug(
-              `inbound ${event.key} ${event.kind} ${event.dedupeId}: ${outcome}`
-            ),
-        })
-      );
+    // oxlint-disable-next-line unicorn/no-array-method-this-argument -- `Effect.forEach` is not `Array#forEach`; its second argument is the effectful mapper.
+    const gated = yield* Effect.forEach(settings.providers, (provider) =>
+      Semaphore.make(1).pipe(Effect.map((lock) => ({ lock, provider })))
+    );
 
-    const inboundFinished = yield* Ref.make(0n);
+    const locks = new Map(
+      gated.map(({ lock, provider }) => [provider.key, lock])
+    );
 
-    yield* Queue.take(inboundQueue).pipe(
-      Effect.flatMap((event) =>
-        lock
-          .withPermits(1)(processInbound(event))
-          .pipe(
-            Effect.catchCause((cause) =>
-              Effect.logError("inbound sync failed for an event", cause)
-            ),
-            Effect.andThen(
-              Ref.updateAndGet(inboundFinished, (count) => count + 1n)
-            ),
-            Effect.flatMap(inboundDone.advance)
-          )
-      ),
-      Effect.forever,
-      Effect.forkScoped
+    // oxlint-disable-next-line unicorn/no-array-method-this-argument -- `Effect.forEach` is not `Array#forEach`; its second argument is the effectful mapper.
+    const inbound = yield* Effect.forEach(gated, ({ lock, provider }) =>
+      startInboundSync({ board, key: provider.key, lock })
     );
 
     const outbound = yield* startOutboundSync({
       backoff: settings.deliveryBackoff,
       board,
       http,
-      lock,
+      locks,
       providers,
       retries: settings.deliveryRetries,
     });
@@ -230,8 +203,14 @@ const make = (settings: IntegrationSettings) =>
                 : Effect.forEach(
                     parsed,
                     (event) =>
-                      Ref.update(enqueued, (count) => count + 1n).pipe(
-                        Effect.andThen(Queue.offer(inboundQueue, event))
+                      encodeInbound(event).pipe(
+                        Effect.flatMap((payload) =>
+                          board.inboundReceive({
+                            dedupeId: event.dedupeId,
+                            key: provider.key,
+                            payload,
+                          })
+                        )
                       ),
                     { discard: true }
                   ).pipe(
@@ -240,6 +219,20 @@ const make = (settings: IntegrationSettings) =>
                         { accepted: parsed.length },
                         { status: 200 }
                       )
+                    ),
+                    Effect.catchCause((cause) =>
+                      Effect.logError(
+                        `inbound ${provider.key} events were not stored`,
+                        cause
+                      ).pipe(
+                        Effect.as(
+                          errorResponse(
+                            503,
+                            "inbound_not_stored",
+                            "The webhook was verified but could not be saved to the board log, so it was not acknowledged. Fix: let the platform redeliver it, and check the server log."
+                          )
+                        )
+                      )
                     )
                   ),
           })
@@ -247,9 +240,10 @@ const make = (settings: IntegrationSettings) =>
       });
 
     const settled = Effect.gen(function* waitForSync() {
-      const target = yield* Ref.get(enqueued);
-
-      yield* inboundDone.reached(target);
+      yield* Effect.forEach(inbound, (worker) => worker.caughtUp, {
+        concurrency: "unbounded",
+        discard: true,
+      });
       yield* outbound.caughtUp;
       yield* hooks.caughtUp;
     });

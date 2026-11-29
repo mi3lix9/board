@@ -338,7 +338,7 @@ describe("restarts resume from the stored cursor", () => {
             Effect.provide(fake.layer)
           );
 
-          const lock = yield* Semaphore.make(1);
+          const locks = new Map([["slack", yield* Semaphore.make(1)]]);
 
           const provider = makeSlack({
             botToken: Redacted.make("xoxb-token"),
@@ -350,7 +350,7 @@ describe("restarts resume from the stored cursor", () => {
             backoff: Duration.millis(1),
             board,
             http,
-            lock,
+            locks,
             providers: new Map([["slack", provider]]),
             retries: 1,
           };
