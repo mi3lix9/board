@@ -1,0 +1,57 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "include": ["src/**/*.ts", "test/**/*.ts", "*.config.ts"],
+  "compilerOptions": {
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "allowedExperimentalApis": [
+          "@effect/ui-kit/Button#Button",
+          "@effect/ui-kit/Button#ButtonElement",
+          "@effect/ui-kit/Button#ButtonProps",
+          "@effect/ui-kit/Collapsible#Collapsible",
+          "@effect/ui-kit/Dialog#Dialog",
+          "@effect/ui-kit/Meter#Meter",
+          "@effect/ui/Command#Service",
+          "@effect/ui/Command#asNoop",
+          "@effect/ui/Command#make",
+          "@effect/ui/Component#Headless",
+          "@effect/ui/Component#noop",
+          "@effect/ui/Component#provide",
+          "@effect/ui/Head#title",
+          "@effect/ui/Route#make",
+          "@effect/ui/Route#union",
+          "@effect/ui/Router#currentRoute",
+          "@effect/ui/Router#push",
+          "@effect/ui/Router#subscription",
+          "@effect/ui/Subscription#make",
+          "@effect/ui/UiSchema#TaggedEnum",
+          "@effect/ui/html/BrowserHost#mount",
+          "@effect/ui/html/BrowserRouter#layer",
+          "@effect/ui/html/Html#H",
+          "@effect/ui/html/Html#component",
+          "@effect/ui/html/Html#ref",
+          "@effect/ui/html/HtmlCommand#focus",
+          "@effect/ui/html/HtmlHead#lang",
+          "@effect/ui/html/HtmlSubscription#onDocument"
+        ],
+        "allowedUnstableApis": [
+          "@effect/vitest",
+          "effect/Arbitrary",
+          "effect/crypto/Digest",
+          "effect/crypto/SecureRandom",
+          "effect/http/FetchHttpClient",
+          "effect/http/HttpClient",
+          "effect/http/HttpClientRequest",
+          "effect/http/HttpClientResponse"
+        ]
+      }
+    ],
+    "allowImportingTsExtensions": true,
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "noEmit": true,
+    "types": ["node", "vite/client"]
+  }
+}

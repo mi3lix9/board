@@ -104,6 +104,9 @@ Workspace `package.json` files declare the pinned stack. [README.md](./README.md
 - **`@mighty-board/cli`**:
   - Path: `apps/cli`
   - Role: Composition root: `stats`, `openapi`, `serve [--devtools]`, `mcp [--devtools]`, the flag commands, and `board <operation>`, which projects the board contracts with `toCommand` and runs them against a server through `@mighty-board/client` (`MIGHTY_BOARD_URL`, `MIGHTY_BOARD_TOKEN`, `MIGHTY_BOARD_AS`). `src/surfaces.ts` is the only place projections are instantiated; `src/command.ts` maps them to subcommands; `src/cli.ts` provides `FileInspector` and the Bun platform
+- **`@mighty-board/web`**:
+  - Path: `apps/web`
+  - Role: The board UI, a static Vite SPA on Effect UI (`@effect/ui`, `@effect/ui-kit`, effectcn copies in `src/ui/`) and Tailwind v4 on the design tokens in `src/styles/`. Views talk only to the `BoardClient` service (`src/client/board-client.ts`). `demo` (`src/client/demo/`) runs `Board.layer` over `BoardLog.memory` in the tab with seeded channels, people, agents and tasks in every state, plus a simulator; `remote` (`src/client/remote/`) uses Better Auth and `/api/v1/events` SSE, with board operations behind the `RemoteOperations` port that the server slice fills from `toRpcGroup`. `VITE_BOARD_MODE=demo|remote` picks one; unset probes the server and falls back to demo. The UI folds the event stream into its own view model (`src/domain/board-view.ts`), checked against the engine's fold by property tests. Build output: `apps/web/dist`
 - **`@mighty-board/infra`**:
   - Path: `apps/infra`
   - Role: Alchemy Stack. For now it declares only the Turbo cache cartridge; later slices add Docker, Rivet and R2 targets
