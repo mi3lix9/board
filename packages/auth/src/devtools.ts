@@ -38,27 +38,25 @@ export const ratTestPersonContract = defineContract("rat_test_person", {
 
 export const ratTestPerson = implement(ratTestPersonContract, ({ name }) =>
   Effect.gen(function* signInTestPerson() {
-    const auth = yield* Auth;
+    const { instance } = yield* Auth;
     const email = `${name}@${TEST_PERSON_DOMAIN}`;
     const credentials = { email, password: TEST_PERSON_PASSWORD };
 
     const unavailable = (message: string) =>
       new TestPersonUnavailable({ message, person: name });
 
-    const raw = yield* auth.auth;
-
     const refused = () => unavailable("Better Auth refused the sign-in");
 
     const signedIn = yield* Effect.tryPromise({
       catch: refused,
       try: () =>
-        raw.api.signInEmail({ body: credentials, returnHeaders: true }),
+        instance.api.signInEmail({ body: credentials, returnHeaders: true }),
     }).pipe(
       Effect.catch(() =>
         Effect.tryPromise({
           catch: refused,
           try: () =>
-            raw.api.signUpEmail({
+            instance.api.signUpEmail({
               body: { ...credentials, name },
               returnHeaders: true,
             }),

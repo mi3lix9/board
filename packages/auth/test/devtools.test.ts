@@ -3,7 +3,6 @@ import { defineContract, implement } from "@mighty-board/capability";
 import { PersonIdSchema } from "@mighty-board/database";
 import { CallLog, devtools, devtoolsLayer } from "@mighty-board/devtools";
 import type { InvokeResult } from "@mighty-board/devtools";
-import { RuntimeContext } from "alchemy";
 import { Effect, Layer, Schema } from "effect";
 
 import {
@@ -11,7 +10,8 @@ import {
   runAsPerson,
   testPersonLayer,
 } from "../src/devtools.js";
-import { Auth, CurrentPerson } from "../src/index.js";
+import { CurrentPerson, PrincipalResolver } from "../src/index.js";
+import { testAuth } from "./harness.js";
 
 const whoAmI = implement(
   defineContract("whoAmI", {
@@ -56,15 +56,9 @@ const call = setup.pipe(Effect.map(({ tools }) => tools[5]));
 
 const replayCall = setup.pipe(Effect.map(({ tools }) => tools[6]));
 
-const base = Layer.mergeAll(
-  Auth.memoryLayer("devtools-test-secret-with-enough-entropy"),
-  RuntimeContext.phantom
-);
-
-const services = Layer.mergeAll(
-  devtoolsLayer(),
-  testPersonLayer("default").pipe(Layer.provide(base)),
-  base
+const services = devtoolsLayer().pipe(
+  Layer.provideMerge(testPersonLayer("default")),
+  Layer.provideMerge(testAuth())
 );
 
 describe("devtools with auth", () => {
@@ -101,15 +95,15 @@ describe("devtools with auth", () => {
         input: {},
       });
 
-      const auth = yield* Auth;
+      const resolver = yield* PrincipalResolver;
 
-      const session = yield* auth.getSession(
+      const session = yield* resolver.resolve(
         new Headers({ cookie: ada.value.cookie })
       );
 
       expect(ada.value.email).toBe("ada@rat.test");
       expect(adaAgain.value.personId).toBe(ada.value.personId);
-      expect(session?.user.id).toBe(ada.value.personId);
+      expect(session.id).toBe(`user:${ada.value.personId}`);
       expect(yield* personOf(asAda.result)).toBe(ada.value.personId);
       expect(yield* personOf(asDefault.result)).toBe(yield* CurrentPerson);
     }).pipe(Effect.provide(services))
