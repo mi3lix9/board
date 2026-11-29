@@ -34,3 +34,23 @@ export { PrincipalResolver } from "./principal-resolver.js";
 export { Unauthenticated } from "./unauthenticated.js";
 
 export { AuthStartupError } from "./auth-startup-error.js";
+
+export { People } from "./people.js";
+
+export {
+  SIGNUP_MODES,
+  decideSignup,
+  normalizeEmail,
+  openSignup,
+  parseList,
+  parseOwners,
+  signupConfig,
+  signupPolicyOf,
+} from "./signup.js";
+
+export type {
+  OwnerList,
+  SignupDecision,
+  SignupMode,
+  SignupPolicy,
+} from "./signup.js";

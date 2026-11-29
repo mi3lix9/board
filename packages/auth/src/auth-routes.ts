@@ -9,6 +9,10 @@ const CONSENT_PATH = "/consent";
 
 const REGISTER_PATH = `${AUTH_BASE_PATH}/oauth2/register`;
 
+const AUTHORIZE_PATH = `${AUTH_BASE_PATH}/oauth2/authorize`;
+
+const SIGN_IN_PATH = "/sign-in";
+
 const AUTH_SERVER_METADATA = "/.well-known/oauth-authorization-server";
 
 const RESOURCE_METADATA = "/.well-known/oauth-protected-resource";
@@ -101,13 +105,39 @@ export class AuthRoutes extends Context.Service<
         })
       );
 
+      const signInUrl = (next: string) => {
+        const target = new URL(`${publicUrl}${SIGN_IN_PATH}`);
+        target.searchParams.set("next", next);
+
+        return target.toString();
+      };
+
       const signInRedirect = (request: Request) => {
         const url = new URL(request.url);
-        const target = new URL(`${publicUrl}/sign-in`);
-        target.searchParams.set("continue", `${CONSENT_PATH}${url.search}`);
 
-        return redirect(target.toString());
+        return redirect(signInUrl(`${CONSENT_PATH}${url.search}`));
       };
+
+      const authorize = Effect.fnUntraced(function* authorize(
+        request: Request
+      ) {
+        const response = yield* forward(request);
+        const location = response.headers.get("location");
+
+        if (
+          response.status !== 302 ||
+          location === null ||
+          !location.startsWith(`${publicUrl}${SIGN_IN_PATH}?`)
+        ) {
+          return response;
+        }
+
+        const url = new URL(request.url);
+        const headers = new Headers(response.headers);
+        headers.set("location", signInUrl(`${url.pathname}${url.search}`));
+
+        return new Response(null, { headers, status: 302 });
+      });
 
       const showConsent = Effect.fnUntraced(function* showConsent(
         request: Request
@@ -213,6 +243,10 @@ export class AuthRoutes extends Context.Service<
 
         if (path === REGISTER_PATH && method === "POST") {
           return guardedRegistration(request);
+        }
+
+        if (path === AUTHORIZE_PATH && method === "GET") {
+          return authorize(request);
         }
 
         if (path === AUTH_BASE_PATH || path.startsWith(`${AUTH_BASE_PATH}/`)) {

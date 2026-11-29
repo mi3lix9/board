@@ -28,6 +28,33 @@ services:
       DATABASE_URL: postgres://mighty_board:${POSTGRES_PASSWORD:-mighty_board_local}@postgres:5432/mighty_board
       PORT: "4100"
       PUBLIC_URL: ${PUBLIC_URL:-http://127.0.0.1:4100}
+      AUTH_INVITES:
+      AUTH_SIGNUP:
+      BOARD_GRANTS:
+      BOARD_OWNERS:
+      GITHUB_BOT_LOGIN:
+      GITHUB_CHANNEL_MAP:
+      GITHUB_CLIENT_ID:
+      GITHUB_CLIENT_SECRET:
+      GITHUB_KEY:
+      GITHUB_TOKEN:
+      GITHUB_WEBHOOK_SECRET:
+      LINEAR_API_KEY:
+      LINEAR_CHANNEL_MAP:
+      LINEAR_KEY:
+      LINEAR_SELF_USER_ID:
+      LINEAR_TEAM_ID:
+      LINEAR_WEBHOOK_SECRET:
+      SLACK_BOT_ID:
+      SLACK_BOT_TOKEN:
+      SLACK_BOT_USER_ID:
+      SLACK_CHANNEL_MAP:
+      SLACK_KEY:
+      SLACK_SIGNING_SECRET:
+      TELEGRAM_BOT_TOKEN:
+      TELEGRAM_CHANNEL_MAP:
+      TELEGRAM_KEY:
+      TELEGRAM_WEBHOOK_SECRET:
     ports:
       - "127.0.0.1:4100:4100"
 

@@ -3,6 +3,7 @@ import { oauthProvider } from "@better-auth/oauth-provider";
 import { betterAuth } from "better-auth";
 import type { BetterAuthOptions } from "better-auth";
 import { memoryAdapter } from "better-auth/adapters/memory";
+import { APIError } from "better-auth/api";
 import { getAuthTables } from "better-auth/db";
 import { getMigrations } from "better-auth/db/migration";
 import { Context, Effect, Layer, Option, Redacted } from "effect";
@@ -11,6 +12,7 @@ import { Pool } from "pg";
 import { AuthConfig } from "./auth-config.js";
 import type { AuthSettings } from "./auth-config.js";
 import { AuthStartupError } from "./auth-startup-error.js";
+import { decideSignup } from "./signup.js";
 
 export const BOARD_SCOPE = "board";
 
@@ -47,8 +49,32 @@ const makeDatabase = (settings: AuthSettings) =>
       ).pipe(Effect.map((pool) => ({ database: pool }))),
   });
 
-const makeOptions = (settings: AuthSettings) =>
+export interface PersonHooks {
+  readonly admit: (email: string) => Promise<string | undefined>;
+  readonly created: () => Promise<void>;
+}
+
+const makeOptions = (settings: AuthSettings, hooks: PersonHooks) =>
   ({
+    databaseHooks: {
+      user: {
+        create: {
+          // @effect-diagnostics-next-line asyncFunction:off -- Better Auth's databaseHooks are Promise-returning callbacks.
+          after: async () => {
+            await hooks.created();
+          },
+          // @effect-diagnostics-next-line asyncFunction:off -- Better Auth's databaseHooks are Promise-returning callbacks.
+          before: async (user: { readonly email: string }) => {
+            const refusal = await hooks.admit(user.email);
+
+            if (refusal !== undefined) {
+              // oxlint-disable-next-line only-throw-error -- Better Auth turns a thrown APIError into the HTTP refusal.
+              throw new APIError("FORBIDDEN", { message: refusal });
+            }
+          },
+        },
+      },
+    },
     baseURL: settings.publicUrl,
     basePath: AUTH_BASE_PATH,
     emailAndPassword: { enabled: true },
@@ -97,9 +123,10 @@ const memoryDatabase = (options: BetterAuthOptions) =>
 
 const makeInstance = (
   settings: AuthSettings,
-  database: Pool | ReturnType<typeof memoryAdapter> | undefined
+  database: Pool | ReturnType<typeof memoryAdapter> | undefined,
+  hooks: PersonHooks
 ) => {
-  const options = makeOptions(settings);
+  const options = makeOptions(settings, hooks);
 
   return betterAuth({
     ...options,
@@ -113,6 +140,9 @@ export class Auth extends Context.Service<
   Auth,
   {
     readonly instance: BetterAuthInstance;
+    readonly onPersonCreated: (
+      refresh: Effect.Effect<void>
+    ) => Effect.Effect<void>;
     readonly settings: AuthSettings;
   }
 >()("@mighty-board/auth/Auth") {
@@ -121,7 +151,36 @@ export class Auth extends Context.Service<
     Effect.gen(function* buildAuth() {
       const settings = yield* AuthConfig;
       const { database } = yield* makeDatabase(settings);
-      const instance = makeInstance(settings, database);
+      const refreshers = new Set<Effect.Effect<void>>();
+      const services = yield* Effect.context();
+      const runPromise = Effect.runPromiseWith(services);
+
+      const countPeople = Effect.promise(
+        // oxlint-disable-next-line no-use-before-define -- the hooks only run after the instance below exists.
+        () => instance.$context
+      ).pipe(
+        Effect.flatMap((context) =>
+          Effect.promise(() => context.adapter.count({ model: "user" }))
+        )
+      );
+
+      const instance = makeInstance(settings, database, {
+        admit: (email) =>
+          runPromise(
+            countPeople.pipe(
+              Effect.map((people) =>
+                decideSignup(settings.signup, email, people)
+              ),
+              Effect.map((decision) =>
+                decision.allowed ? undefined : decision.reason
+              )
+            )
+          ),
+        created: () =>
+          runPromise(
+            Effect.forEach(refreshers, (refresh) => refresh, { discard: true })
+          ),
+      });
 
       if (Option.isSome(settings.databaseUrl)) {
         yield* Effect.tryPromise({
@@ -134,7 +193,12 @@ export class Auth extends Context.Service<
         );
       }
 
-      return Auth.of({ instance, settings });
+      const onPersonCreated = (refresh: Effect.Effect<void>) =>
+        Effect.sync(() => {
+          refreshers.add(refresh);
+        });
+
+      return Auth.of({ instance, onPersonCreated, settings });
     })
   );
 }

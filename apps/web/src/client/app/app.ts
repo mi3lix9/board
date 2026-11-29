@@ -2,7 +2,18 @@ import { Command, Component, Head, Router, Subscription } from "@effect/ui";
 import { Html, HtmlCommand, HtmlHead, HtmlSubscription } from "@effect/ui/html";
 import { isBookkeeping } from "@mighty-board/board";
 import type { BoardEvent } from "@mighty-board/board";
-import { Clock, Effect, Layer, Redacted, Schedule, Stream } from "effect";
+import {
+  Clock,
+  Effect,
+  Layer,
+  Redacted,
+  Schedule,
+  Schema,
+  Stream,
+} from "effect";
+import { constNull } from "effect/Function";
+
+import { safeNext } from "#lib/safe-next";
 
 import { needsYou } from "../../domain/board-selectors.ts";
 import { applyEvents, emptyView } from "../../domain/board-view.ts";
@@ -66,8 +77,32 @@ const ApplyTheme = Command.make(
     })
 );
 
+const LeaveTo = Command.make(
+  "LeaveTo",
+  { args: { to: Schema.String } },
+  ({ to }) =>
+    Effect.sync(() => {
+      window.location.assign(to);
+
+      return Component.noop;
+    })
+);
+
 const navigate = (route: AppRouteValue) =>
   Router.push(AppRoute, route).pipe(Command.asNoop);
+
+const signInDestination = (route: AppRouteValue): string | null =>
+  AppRoute.match(route, {
+    Activity: constNull,
+    Channel: constNull,
+    Channels: constNull,
+    Home: constNull,
+    Needs: constNull,
+    NotFound: constNull,
+    SignIn: (current) => safeNext(current.search.next),
+    Tasks: constNull,
+    Tokens: constNull,
+  });
 
 const leasesFrom = (
   model: AppModel,
@@ -527,11 +562,18 @@ export const AppNoDeps = AppDef.make({
       $.evolve({ tokens: { ...$.model.tokens, created: secret } }).run(
         LoadTokens.make({})
       ),
-    SucceededSignIn: ($, { actor }) =>
-      $.evolve({
+    SucceededSignIn: ($, { actor }) => {
+      const next = signInDestination($.model.route);
+
+      return $.evolve({
         me: actor,
         signIn: { ...$.model.signIn, password: "", submitting: false },
-      }).run(navigate(AppRoute.Needs({ search: {} }))),
+      }).run(
+        next === null
+          ? navigate(AppRoute.Needs({ search: {} }))
+          : LeaveTo.make({ to: next })
+      );
+    },
     Ticked: ($, { now }) => $.evolve({ now }),
     ToggledGoodService: ($, { open }) => $.evolve({ goodServiceOpen: open }),
     UpdatedDraft: ($, { key, text }) =>

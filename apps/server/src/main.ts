@@ -1,11 +1,17 @@
 #!/usr/bin/env bun
 
 import { BunHttpServer, BunRuntime, BunServices } from "@effect/platform-bun";
-import { AuthConfig, authLive, authLiveWith } from "@mighty-board/auth";
+import {
+  AuthConfig,
+  authLive,
+  authLiveWith,
+  signupConfig,
+} from "@mighty-board/auth";
 import { Board } from "@mighty-board/board";
 import { Console, Effect, Layer } from "effect";
 import { FetchHttpClient, HttpServer } from "effect/http";
 
+import { AccessControl } from "./access.ts";
 import { composeApp } from "./app.ts";
 import { boardLogLayer } from "./board-log.ts";
 import { ServerConfig } from "./config.ts";
@@ -24,6 +30,7 @@ const infrastructure = Layer.unwrap(
           AuthConfig.settings({
             publicUrl: config.publicUrl,
             secret: DEV_SECRET,
+            signup: yield* signupConfig("open"),
           })
         )
       : authLive;
@@ -33,11 +40,20 @@ const infrastructure = Layer.unwrap(
     return Sync.layer(settings).pipe(
       Layer.provide(FetchHttpClient.layer),
       Layer.provideMerge(
-        Board.layer().pipe(
-          Layer.provide(
-            boardLogLayer({ boardId: config.boardId, kind: config.boardLog })
-          )
-        )
+        Layer.unwrap(
+          Effect.gen(function* selectBoard() {
+            const access = yield* AccessControl;
+
+            return Board.layer({ policy: access.policy }).pipe(
+              Layer.provide(
+                boardLogLayer({
+                  boardId: config.boardId,
+                  kind: config.boardLog,
+                })
+              )
+            );
+          })
+        ).pipe(Layer.provideMerge(AccessControl.layer))
       ),
       Layer.provideMerge(auth)
     );

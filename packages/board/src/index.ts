@@ -81,6 +81,7 @@ export {
   allPermissions,
   capabilitiesOf,
   everyone,
+  livePolicy,
   matchesChannelPattern,
   openPolicy,
   permits,

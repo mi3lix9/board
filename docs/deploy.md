@@ -19,6 +19,28 @@ docker compose up --build
 
 The server listens on `http://127.0.0.1:4100`. Stop it with `docker compose down`; add `-v` to delete the Postgres volume.
 
+## Access and integrations
+
+Both the Compose quick-start and the Docker target pass these variables from the operator's environment (Compose also reads `.env`) to the server. Unset variables are not passed. The Docker target passes tokens and secrets as redacted values.
+
+Who gets in (read by the server; production defaults to `closed`):
+
+- `AUTH_SIGNUP`: `closed` (default) admits only emails in `BOARD_OWNERS`, plus the very first person when `BOARD_OWNERS` is empty. `invite` also admits emails in `AUTH_INVITES`. `open` admits anyone. Dev mode (`MIGHTY_BOARD_DEV=1`) defaults to `open`.
+- `BOARD_OWNERS`: comma separated principal ids (`user:<id>`), emails of people who have signed up, or `*`. Owners can do everything: create channels, link integrations, register webhooks. With no owners configured, the first person to sign up becomes the only owner (bootstrap), so sign up yourself before you expose the board, or set `BOARD_OWNERS`.
+- `BOARD_GRANTS`: per-channel permissions for everyone else, `pattern=principal,principal:perm+perm` joined by `;`, for example `eng/=user:abc,bob@example.com:read+post;docs/=*:read`, or a JSON array of `{channels, principals, can}`. A pattern is `*`, a prefix ending in `/`, or an exact channel. Permissions are `read`, `post`, `react`, `label`, `manage`. Channels a person cannot read answer as not found.
+- `AUTH_INVITES`: comma separated emails admitted under `invite`.
+- `ATTACHMENTS`: `r2` or `local`; the Docker target defaults to `r2`.
+
+Integrations stay off until configured. Set the provider's secrets and its channel map, then register the webhook URL `PUBLIC_URL/api/v1/integrations/<provider>/webhook` with the provider:
+
+- Slack: `SLACK_SIGNING_SECRET`, `SLACK_BOT_TOKEN`, `SLACK_BOT_USER_ID`, `SLACK_BOT_ID`, `SLACK_KEY`, `SLACK_CHANNEL_MAP`.
+- Linear: `LINEAR_WEBHOOK_SECRET`, `LINEAR_API_KEY`, `LINEAR_SELF_USER_ID`, `LINEAR_TEAM_ID`, `LINEAR_KEY`, `LINEAR_CHANNEL_MAP`.
+- GitHub: `GITHUB_WEBHOOK_SECRET`, `GITHUB_TOKEN`, `GITHUB_BOT_LOGIN`, `GITHUB_KEY`, `GITHUB_CHANNEL_MAP`.
+- Telegram: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_KEY`, `TELEGRAM_CHANNEL_MAP`.
+- GitHub sign-in: `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`.
+
+The image carries the web app: `/` and `/sign-in` serve it. `.env.schema` documents every variable.
+
 ## Docker Swarm + Rivet
 
 Prerequisites:
