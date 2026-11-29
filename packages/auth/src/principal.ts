@@ -1,6 +1,11 @@
 import { Schema } from "effect";
 
-export const PrincipalKind = Schema.Literals(["person", "token", "mcp"]);
+export const PrincipalKind = Schema.Literals([
+  "person",
+  "token",
+  "mcp",
+  "platform",
+]);
 
 export const PrincipalSchema = Schema.Struct({
   displayName: Schema.String,

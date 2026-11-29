@@ -17,6 +17,13 @@ const principalOf = (id: string) => `user:${id}`;
 
 const isEmail = (value: string) => value.includes("@");
 
+const PLATFORM_PREFIX = "platform:";
+
+const platformOf = (entry: string) =>
+  entry.startsWith(PLATFORM_PREFIX)
+    ? entry.slice(PLATFORM_PREFIX.length)
+    : undefined;
+
 export class AccessControl extends Context.Service<
   AccessControl,
   {
@@ -35,8 +42,26 @@ export class AccessControl extends Context.Service<
           return yield* new AuthStartupError({ message: parsed.error });
         }
 
-        const resolve = (entry: string) =>
-          isEmail(entry)
+        const platformOwner = options.ownerIds.find(
+          (entry) => platformOf(entry) !== undefined
+        );
+
+        if (platformOwner !== undefined) {
+          return yield* new AuthStartupError({
+            message: `BOARD_OWNERS names ${platformOwner}. Owners are individual people, and a platform's people can change without the operator's say. Fix: list \`user:<id>\` or a verified email in \`BOARD_OWNERS\`, and give \`${platformOwner}\` channel permissions in \`BOARD_GRANTS\` instead.`,
+          });
+        }
+
+        const resolve = (entry: string) => {
+          const platform = platformOf(entry);
+
+          if (platform !== undefined) {
+            return people
+              .idsForPlatform(platform)
+              .pipe(Effect.map((ids) => ids.map(principalOf)));
+          }
+
+          return isEmail(entry)
             ? people
                 .idByEmail(entry)
                 .pipe(
@@ -44,6 +69,7 @@ export class AccessControl extends Context.Service<
                   Effect.map(Option.toArray)
                 )
             : Effect.succeed([entry]);
+        };
 
         const resolveAll = (entries: readonly string[]) =>
           // oxlint-disable-next-line unicorn/no-array-method-this-argument -- `Effect.forEach` is not `Array#forEach`; its second argument is the effectful mapper.

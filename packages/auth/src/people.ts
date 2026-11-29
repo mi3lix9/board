@@ -7,6 +7,12 @@ const PersonRow = Schema.Struct({ id: Schema.String });
 
 const decodeRow = Schema.decodeUnknownEffect(PersonRow);
 
+const PlatformAccountRow = Schema.Struct({ userId: Schema.String });
+
+const decodeAccounts = Schema.decodeUnknownEffect(
+  Schema.Array(PlatformAccountRow)
+);
+
 const first = (rows: readonly unknown[]) =>
   rows[0] === undefined
     ? Effect.succeedNone
@@ -19,6 +25,9 @@ export class People extends Context.Service<
   People,
   {
     readonly earliest: Effect.Effect<Option.Option<string>>;
+    readonly idsForPlatform: (
+      platformId: string
+    ) => Effect.Effect<readonly string[]>;
     readonly idByEmail: (email: string) => Effect.Effect<Option.Option<string>>;
     readonly onCreated: (refresh: Effect.Effect<void>) => Effect.Effect<void>;
   }
@@ -49,7 +58,24 @@ export class People extends Context.Service<
           })
         ).pipe(Effect.flatMap(first));
 
-      return People.of({ earliest, idByEmail, onCreated: onPersonCreated });
+      const idsForPlatform = (platformId: string) =>
+        Effect.promise(() =>
+          context.adapter.findMany({
+            model: "account",
+            where: [{ field: "providerId", value: platformId }],
+          })
+        ).pipe(
+          Effect.flatMap(decodeAccounts),
+          Effect.map((rows) => [...new Set(rows.map((row) => row.userId))]),
+          Effect.orDie
+        );
+
+      return People.of({
+        earliest,
+        idByEmail,
+        idsForPlatform,
+        onCreated: onPersonCreated,
+      });
     })
   );
 }

@@ -6,9 +6,11 @@
       {
         "name": "@effect/language-service",
         "allowedUnstableApis": [
+          "@effect/platform-bun/BunHttpServer",
           "@effect/vitest",
           "effect/Arbitrary",
           "effect/http/Headers",
+          "effect/http/HttpServer",
           "effect/http/HttpServerRequest",
           "effect/http/HttpServerResponse",
           "effect/rpc/RpcClient",

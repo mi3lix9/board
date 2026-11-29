@@ -31,6 +31,7 @@
     "@modelcontextprotocol/sdk": "1.32.2",
     "@types/bun": "1.4.4",
     "@types/node": "24.19.2",
+    "jose": "6.2.18",
     "typescript": "7.0.2",
     "vitest": "5.1.0",
     "zod": "4.6.5"

@@ -34,10 +34,12 @@
     "better-auth": "1.7.23",
     "better-call": "1.4.5",
     "effect": "4.1.4",
+    "jose": "6.2.18",
     "kysely": "0.29.9",
     "pg": "8.23.1"
   },
   "devDependencies": {
+    "@effect/platform-bun": "4.1.4",
     "@effect/vitest": "4.1.4",
     "@types/node": "24.19.2",
     "@types/pg": "8.23.1",
