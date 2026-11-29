@@ -99,6 +99,20 @@ it.layer(testAuth())("auth over HTTP", (suite) => {
       })
   );
 
+  suite.effect(
+    "open sign-up still refuses an address reserved for platform people",
+    () =>
+      Effect.gen(function* squatter() {
+        const response = yield* sendJson("/api/auth/sign-up/email", {
+          email: "alice-2bd806c97f0e00af@jaicome.platform.invalid",
+          name: "Squatter",
+          password: "password1234",
+        });
+
+        expect(response.status).toBe(403);
+      })
+  );
+
   suite.effect("refuses callers with no credentials or a garbage bearer", () =>
     Effect.gen(function* anonymous() {
       const none = yield* Effect.flip(resolveWith({}));

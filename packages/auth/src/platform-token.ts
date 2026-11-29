@@ -39,45 +39,66 @@ const refused = (platform: PlatformSettings, detail: string) =>
     message: `The ${platform.name} token was refused: ${detail}. A platform token must be signed by ${platform.issuer} for audience ${platform.audience ?? ""}. Fix: send a fresh token from that platform.`,
   });
 
-const IssuerClaim = Schema.Struct({ iss: Schema.String });
+const RoutingClaimsSchema = Schema.Struct({
+  aud: Schema.optional(
+    Schema.Union([Schema.String, Schema.Array(Schema.String)])
+  ),
+  iss: Schema.String,
+});
 
-const decodeIssuer = Schema.decodeUnknownOption(IssuerClaim);
+type RoutingClaims = typeof RoutingClaimsSchema.Type;
 
-export const unverifiedIssuer = (token: string): string | undefined => {
+const decodeRouting = Schema.decodeUnknownOption(RoutingClaimsSchema);
+
+export const unverifiedRouting = (token: string): RoutingClaims | undefined => {
   if (!COMPACT_JWT.test(token)) {
     return undefined;
   }
 
   try {
-    return Option.getOrUndefined(
-      Option.map(decodeIssuer(decodeJwt(token)), (claim) => claim.iss)
-    );
+    return Option.getOrUndefined(decodeRouting(decodeJwt(token)));
   } catch {
     return undefined;
   }
 };
 
-export const platformForIssuer = (
+const audiencesOf = (claims: RoutingClaims): readonly string[] =>
+  [claims.aud ?? []].flat();
+
+export const platformForToken = (
   platforms: readonly PlatformSettings[],
-  issuer: string
-) =>
-  platforms.find(
+  claims: RoutingClaims
+) => {
+  const fromIssuer = platforms.filter(
     (platform) =>
       platform.audience !== undefined &&
-      trimIssuer(platform.issuer) === trimIssuer(issuer)
+      trimIssuer(platform.issuer) === trimIssuer(claims.iss)
   );
+
+  return (
+    fromIssuer.find((platform) =>
+      audiencesOf(claims).includes(platform.audience ?? "")
+    ) ?? fromIssuer[0]
+  );
+};
 
 const messageOf = (cause: unknown) =>
   cause instanceof Error ? cause.message : String(cause);
 
 const discoverKeys = (platform: PlatformSettings) =>
   HttpClient.get(discoveryUrlOf(platform.issuer)).pipe(
-    Effect.flatMap(HttpClientResponse.schemaBodyJson(Discovery)),
     Effect.timeout(DISCOVERY_TIMEOUT),
     Effect.mapError((cause) =>
       refused(
         platform,
-        `its discovery document gave no jwks_uri (${messageOf(cause)})`
+        `its discovery document could not be fetched (${messageOf(cause)})`
+      )
+    ),
+    Effect.flatMap((response) =>
+      HttpClientResponse.schemaBodyJson(Discovery)(response).pipe(
+        Effect.mapError(() =>
+          refused(platform, "its discovery document has no jwks_uri")
+        )
       )
     ),
     Effect.map((discovery): JWTVerifyGetKey =>
@@ -152,7 +173,7 @@ const makePlatformTokens = Effect.gen(function* makePlatformTokens() {
         Effect.tryPromise({
           catch: (cause) =>
             new Unauthenticated({
-              message: `${platform.name} person ${claims.sub} could not be created: ${messageOf(cause)}. Sign-up for this platform is not open. Fix: set \`signup\` to "open" for ${platform.id} in \`AUTH_PLATFORMS\`, or admit the person through \`AUTH_SIGNUP\`.`,
+              message: `${platform.name} person ${claims.sub} could not be created: ${messageOf(cause)}. Either sign-up refused them or their placeholder address is taken. Fix: if sign-up refused them, set \`signup\` to "open" for ${platform.id} in \`AUTH_PLATFORMS\` or admit them through \`AUTH_SIGNUP\`; if the address is taken, delete the account that holds it.`,
             }),
           try: () =>
             withPlatformOrigin(platform.id, () =>

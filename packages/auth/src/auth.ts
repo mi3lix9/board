@@ -20,6 +20,7 @@ import {
   RawProfile,
   claimsOfRawProfile,
   discoveryUrlOf,
+  isPlaceholderEmail,
   platformById,
   profileOf,
 } from "./platforms.js";
@@ -239,6 +240,10 @@ export class Auth extends Context.Service<
             platformId !== undefined &&
             platformById(settings.platforms, platformId)?.signup === "open";
 
+          if (platformId === undefined && isPlaceholderEmail(candidate.email)) {
+            return `${candidate.email} is reserved for people who sign in through a platform in \`AUTH_PLATFORMS\`. Taking it would lock that person out. Fix: sign up with your own email address.`;
+          }
+
           const decision = openPlatform
             ? { allowed: true as const }
             : decideSignup(settings.signup, candidate, await countPeople());
@@ -255,12 +260,7 @@ export class Auth extends Context.Service<
               Effect.orDie,
               Effect.flatMap((raw) =>
                 profileOf(platformId, claimsOfRawProfile(raw))
-              ),
-              Effect.map(({ email, emailVerified, name }) => ({
-                email,
-                emailVerified,
-                name,
-              }))
+              )
             )
           ),
       });

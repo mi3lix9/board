@@ -5,6 +5,13 @@ import { AuthStartupError } from "./auth-startup-error.js";
 
 export const PLATFORM_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,31}$/u;
 
+const RESERVED_IDS = new Set(["credential", "github"]);
+
+const PLACEHOLDER_DOMAIN = ".platform.invalid";
+
+export const isPlaceholderEmail = (email: string) =>
+  email.trim().toLowerCase().endsWith(PLACEHOLDER_DOMAIN);
+
 export type PlatformSignup = "open" | "policy";
 
 export interface PlatformSettings {
@@ -87,6 +94,16 @@ export const parsePlatforms = (
     return Result.fail(invalid(`id "${duplicate}" appears twice`));
   }
 
+  const reserved = ids.find((id) => RESERVED_IDS.has(id));
+
+  if (reserved !== undefined) {
+    return Result.fail(
+      invalid(
+        `id "${reserved}" is a sign-in method the board already has, so its accounts would be shared with that platform`
+      )
+    );
+  }
+
   const problem = entries
     .map((entry) => issuerProblem(entry.issuer))
     .find((found) => found !== undefined);
@@ -155,7 +172,7 @@ const placeholderEmail = (platformId: string, sub: string) =>
       .replaceAll(/[^a-z0-9._-]/gu, "-")
       .slice(0, 32);
 
-    return `${readable}-${hex.slice(0, 16)}@${platformId}.platform.invalid`;
+    return `${readable}-${hex.slice(0, 16)}@${platformId}${PLACEHOLDER_DOMAIN}`;
   }).pipe(Effect.provide(Digest.layerWebCrypto), Effect.orDie);
 
 export interface PlatformProfile {

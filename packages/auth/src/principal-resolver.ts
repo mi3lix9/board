@@ -3,8 +3,8 @@ import { Clock, Context, Effect, Layer, Schema } from "effect";
 import { API_TOKEN_PREFIX, Auth, BOARD_SCOPE, hashToken } from "./auth.js";
 import {
   PlatformTokens,
-  platformForIssuer,
-  unverifiedIssuer,
+  platformForToken,
+  unverifiedRouting,
 } from "./platform-token.js";
 import type { PlatformSettings } from "./platforms.js";
 import { PROFILE_HEADER, handleFromEmail, parseProfile } from "./principal.js";
@@ -192,12 +192,12 @@ export class PrincipalResolver extends Context.Service<
           return yield* fromApiToken(token);
         }
 
-        const issuer = unverifiedIssuer(token);
+        const routing = unverifiedRouting(token);
 
         const platform =
-          issuer === undefined
+          routing === undefined
             ? undefined
-            : platformForIssuer(platformTokens.platforms, issuer);
+            : platformForToken(platformTokens.platforms, routing);
 
         if (platform !== undefined) {
           return yield* fromPlatformToken(platform, token);

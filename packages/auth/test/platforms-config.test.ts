@@ -76,6 +76,15 @@ it.prop("a repeated id is refused", { id: Id }, ({ id }) => {
   expect(message).toContain(`"${id}" appears twice`);
 });
 
+it("refuses ids the board already signs people in with", () => {
+  for (const id of ["credential", "github"]) {
+    const message = failureOf(platformJson([entry(id)]));
+
+    expect(message).toMatch(FENCE);
+    expect(message).toContain(`id "${id}"`);
+  }
+});
+
 it("accepts http issuers only for 127.0.0.1 and localhost", () => {
   for (const issuer of ["http://127.0.0.1:9000", "http://localhost:9000/"]) {
     expect(

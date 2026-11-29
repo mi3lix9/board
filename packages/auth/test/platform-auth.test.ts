@@ -77,6 +77,15 @@ const live = Layer.unwrap(
           platformOf("jaicome", jaicome, "open"),
           platformOf("netzero", netzero, "policy"),
           {
+            audience: "admin",
+            clientId: undefined,
+            clientSecret: undefined,
+            id: "jaicome-admin",
+            issuer: jaicome.issuer,
+            name: "Jaicome Admin",
+            signup: "open",
+          },
+          {
             audience: "board",
             clientId: undefined,
             clientSecret: undefined,
@@ -479,6 +488,32 @@ it.layer(live)("platform sign-in and tokens", (suite) => {
         expect(user?.email.endsWith("@jaicome.platform.invalid")).toBe(true);
         expect(user?.emailVerified).toBe(false);
         expect(user?.name).toBe("claimer");
+      })
+  );
+
+  suite.effect(
+    "two platforms on one issuer each accept the tokens minted for their own audience",
+    () =>
+      Effect.gen(function* sharedIssuer() {
+        const { jaicome } = yield* Platforms;
+        const { instance } = yield* Auth;
+        const context = yield* Effect.promise(() => instance.$context);
+
+        const principal = yield* principalOfToken(
+          yield* jaicome.mint(identityOf("sub-admin", "hana", true), {
+            audience: "admin",
+          })
+        );
+
+        const account = yield* Effect.promise(() =>
+          context.adapter.findOne<{ readonly providerId: string }>({
+            model: "account",
+            where: [{ field: "accountId", value: "sub-admin" }],
+          })
+        );
+
+        expect(principal.kind).toBe("platform");
+        expect(account?.providerId).toBe("jaicome-admin");
       })
   );
 
