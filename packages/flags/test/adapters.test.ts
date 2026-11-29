@@ -1,13 +1,13 @@
-import { NodeCrypto } from "@effect/platform-node";
+import { BunCrypto } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
-import { Approval } from "@rat-stack/capability/approval";
-import { getFlag, listFlags } from "@rat-stack/core/flag-capabilities";
-import { FlagTarget } from "@rat-stack/core/flag-control";
+import { Approval } from "@mighty-board/capability/approval";
+import { getFlag, listFlags } from "@mighty-board/core/flag-capabilities";
+import { FlagTarget } from "@mighty-board/core/flag-control";
 import {
   flipFeatureFlag,
   recordFlagEvidence,
   readFlagLedger,
-} from "@rat-stack/core/flag-write-capabilities";
+} from "@mighty-board/core/flag-write-capabilities";
 import {
   FlagScopeMismatch,
   Flags,
@@ -15,7 +15,7 @@ import {
   eventsEnabled,
   eventsIdentityMode,
   defineFlag,
-} from "@rat-stack/core/flags";
+} from "@mighty-board/core/flags";
 import {
   Config,
   ConfigProvider,
@@ -87,7 +87,7 @@ it.effect.prop(
       Effect.provide(
         Layer.mergeAll(
           memoryFlagsLayer([scopedFlag]),
-          NodeCrypto.layer,
+          BunCrypto.layer,
           Approval.denyAll
         )
       )

@@ -1,15 +1,13 @@
-import { toCommand } from "@rat-stack/capability";
-import { formatFileStats, inspectFile } from "@rat-stack/core";
-import { flipFeatureFlag } from "@rat-stack/core/flag-write-capabilities";
+import { toCommand } from "@mighty-board/capability";
+import { formatFileStats, inspectFile } from "@mighty-board/core";
+import { flipFeatureFlag } from "@mighty-board/core/flag-write-capabilities";
 import { Console, Effect, Layer } from "effect";
 import { Command, Flag } from "effect/cli";
 
-import { intakeCommand } from "./intake.js";
 import {
   commandCapabilities,
   SERVE_HOST,
   DEVTOOLS_MCP_PATH,
-  codeMode,
   devtoolsWebServer,
   http,
   mcpServer,
@@ -73,56 +71,19 @@ const serveCommand = Command.make(
 
 const mcpCommand = Command.make(
   "mcp",
-  {
-    codeMode: Flag.Boolean("code-mode").pipe(
-      Flag.withDefault(false),
-      Flag.withDescription(
-        "Expose search and execute instead of one tool per capability"
-      )
-    ),
-    devtools: devtoolsFlag,
-  },
-  ({ codeMode: enabled, devtools }) => {
-    if (devtools) {
-      return enabled
-        ? Layer.launch(mcpServer.devtoolsCodeMode).pipe(Effect.orDie)
-        : Layer.launch(mcpServer.devtools).pipe(Effect.orDie);
-    }
-
-    return enabled
-      ? Layer.launch(mcpServer.codeMode).pipe(Effect.orDie)
-      : Layer.launch(mcpServer.tools).pipe(Effect.orDie);
-  }
+  { devtools: devtoolsFlag },
+  ({ devtools }) =>
+    devtools
+      ? Layer.launch(mcpServer.devtools).pipe(Effect.orDie)
+      : Layer.launch(mcpServer.tools).pipe(Effect.orDie)
 ).pipe(
   Command.withDescription("Serve the capabilities as an MCP server over stdio")
 );
 
-const catalogCommand = Command.make(
-  "catalog",
-  {
-    types: Flag.Boolean("types").pipe(
-      Flag.withDefault(false),
-      Flag.withDescription(
-        "Print the TypeScript declarations a code-mode program sees"
-      )
-    ),
-  },
-  ({ types }) =>
-    Console.log(
-      types ? codeMode.declarations : JSON.stringify(codeMode.catalog, null, 2)
-    )
-).pipe(
-  Command.withDescription(
-    "Print the capability catalog as JSON Schema, or as TypeScript with --types"
-  )
-);
-
-export const rootCommand = Command.make("rat-stack").pipe(
-  Command.withDescription("Agent-first file inspection: CLI, REST, and MCP"),
+export const rootCommand = Command.make("mighty-board").pipe(
+  Command.withDescription("Self-hosted agent board: CLI, REST, and MCP"),
   Command.withSubcommands([
     ...capabilityCommands,
-    catalogCommand,
-    intakeCommand,
     openapiCommand,
     serveCommand,
     mcpCommand,

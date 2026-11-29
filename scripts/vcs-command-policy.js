@@ -5,7 +5,7 @@ export const NONINTERACTIVE_VCS_ENV =
   "export GIT_EDITOR=: GIT_SEQUENCE_EDITOR=: GIT_MERGE_AUTOEDIT=no JJ_EDITOR=:\n";
 
 export const HOOK_BYPASS_REASON =
-  "Blocked hook bypass: this command skips or disables the Git hooks. The hooks run `pnpm check` and `pnpm test`, the fence every commit must pass. Fix: drop the bypass (`--no-verify`, `git commit -n`, `LEFTHOOK=0`, `core.hooksPath`, or an edit under `.git/hooks`), read the hook output, and fix the failure; ask the owner before changing `lefthook.yml`.";
+  "Blocked hook bypass: this command skips or disables the Git hooks. The hooks run `bun run check` and `bun run test`, the fence every commit must pass. Fix: drop the bypass (`--no-verify`, `git commit -n`, `LEFTHOOK=0`, `core.hooksPath`, or an edit under `.git/hooks`), read the hook output, and fix the failure; ask the owner before changing `lefthook.yml`.";
 
 const SEGMENT_BREAKS = new Set([";", "&", "|", "(", ")", "`", "\n"]);
 

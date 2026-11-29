@@ -1,11 +1,11 @@
-import { NodeServices } from "@effect/platform-node";
+import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer, Path, Schema } from "effect";
 
 import { FileInspector } from "../src/file-inspector.js";
 import { inspectFile } from "../src/inspect-file.js";
 
-const TestLayer = Layer.provideMerge(FileInspector.layer, NodeServices.layer);
+const TestLayer = Layer.provideMerge(FileInspector.layer, BunServices.layer);
 
 it.layer(TestLayer)("inspectFile capability", (test) => {
   test.effect("returns stats that round-trip through the output schema", () =>

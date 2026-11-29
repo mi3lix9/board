@@ -1,15 +1,13 @@
-import { NodeHttpServer, NodeServices } from "@effect/platform-node";
+import { BunHttpServer, BunServices } from "@effect/platform-bun";
 import { describe, expect, it } from "@effect/vitest";
-import { CafeDirectory, FileInspector, PromptLibrary } from "@rat-stack/core";
-import { CafeData } from "@rat-stack/core/contracts";
-import { Flags, eventFlags } from "@rat-stack/core/flags";
+import { FileInspector } from "@mighty-board/core";
+import { Flags, eventFlags } from "@mighty-board/core/flags";
 import {
   ActorLog,
   CallLog,
   OutcomeSchema,
   devtoolsLayer,
-} from "@rat-stack/devtools";
-import { Learner } from "@rat-stack/learn";
+} from "@mighty-board/devtools";
 import { Effect, FileSystem, Layer, Path, Schema } from "effect";
 import { HttpClient, HttpRouter, HttpServer } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
@@ -26,24 +24,13 @@ const decodeOpenApi = Schema.decodeUnknownSync(
   Schema.Struct({ paths: Schema.Record(Schema.String, Schema.Unknown) })
 );
 
-const noCafe = CafeDirectory.layer(
-  Schema.decodeSync(CafeData)({
-    news: [],
-    people: [],
-    projects: [],
-    rankedAt: "2026-10-09",
-  })
-);
-
 const AppLayer = HttpRouter.serve(routes, {
   disableListenLog: true,
   disableLogger: true,
 }).pipe(
   Layer.provide(Flags.defaults(eventFlags)),
-  Layer.provide(Learner.layer(Effect.succeed([]))),
-  Layer.provideMerge(NodeHttpServer.layerTest),
-  Layer.provide(FileInspector.layer.pipe(Layer.provide(NodeServices.layer))),
-  Layer.provide(Layer.merge(PromptLibrary.layer([]), noCafe))
+  Layer.provideMerge(BunHttpServer.layerTest),
+  Layer.provide(FileInspector.layer.pipe(Layer.provide(BunServices.layer)))
 );
 
 describe("serve routes", () => {
@@ -76,13 +63,7 @@ describe("serve routes", () => {
       expect(HttpServer.formatAddress(server.address)).toMatch(
         /^http:\/\/127\.0\.0\.1:\d+$/u
       );
-    }).pipe(
-      Effect.provide(
-        serverLayer(0).pipe(
-          Layer.provide(Layer.merge(PromptLibrary.layer([]), noCafe))
-        )
-      )
-    )
+    }).pipe(Effect.provide(serverLayer(0)))
   );
 
   it.effect("publishes the OpenAPI document and the docs page", () =>
@@ -169,12 +150,10 @@ describe("serve routes", () => {
           disableLogger: true,
         }).pipe(
           Layer.provide(Flags.defaults(eventFlags)),
-          Layer.provide(Learner.layer(Effect.succeed([]))),
-          Layer.provideMerge(NodeHttpServer.layerTest),
+          Layer.provideMerge(BunHttpServer.layerTest),
           Layer.provideMerge(devtoolsLayer()),
-          Layer.provide(Layer.merge(PromptLibrary.layer([]), noCafe)),
           Layer.provide(
-            FileInspector.layer.pipe(Layer.provide(NodeServices.layer))
+            FileInspector.layer.pipe(Layer.provide(BunServices.layer))
           )
         )
       )

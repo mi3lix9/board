@@ -1,6 +1,6 @@
-import { NodeRuntime } from "@effect/platform-node";
-import { eventFlags } from "@rat-stack/core/flags";
+import { BunRuntime } from "@effect/platform-bun";
+import { eventFlags } from "@mighty-board/core/flags";
 
 import { checkFlagExpiry } from "./expiry.ts";
 
-NodeRuntime.runMain(checkFlagExpiry(eventFlags));
+BunRuntime.runMain(checkFlagExpiry(eventFlags));

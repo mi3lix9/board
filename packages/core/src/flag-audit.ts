@@ -1,6 +1,6 @@
-import { watchActor } from "@rat-stack/capability/actor-watch";
-import { ApprovalDenied } from "@rat-stack/capability/approval";
-import type { Around } from "@rat-stack/capability/call-watch";
+import { watchActor } from "@mighty-board/capability/actor-watch";
+import { ApprovalDenied } from "@mighty-board/capability/approval";
+import type { Around } from "@mighty-board/capability/call-watch";
 import {
   createEffectActor,
   createEffectLogic,

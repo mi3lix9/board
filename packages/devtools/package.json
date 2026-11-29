@@ -1,5 +1,5 @@
 {
-  "name": "@rat-stack/devtools",
+  "name": "@mighty-board/devtools",
   "version": "0.1.0",
   "private": true,
   "files": [
@@ -24,13 +24,13 @@
     "typecheck": "effect-tsrs diagnostics --project tsconfig.json --strict --type-check",
     "typecheck:tsc": "tsc --noEmit -p tsconfig.json",
     "typecheck:fast": "tsrs --noEmit -p tsconfig.json",
-    "test": "vitest run",
+    "test": "bunx --bun vitest run",
     "build": "tsc -p tsconfig.build.json",
-    "check": "pnpm run typecheck",
-    "pretest": "pnpm run --silent build"
+    "check": "bun run typecheck",
+    "pretest": "bun run --silent build"
   },
   "dependencies": {
-    "@rat-stack/capability": "workspace:*",
+    "@mighty-board/capability": "workspace:*",
     "effect": "4.1.4"
   },
   "devDependencies": {

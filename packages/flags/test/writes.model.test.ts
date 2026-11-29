@@ -1,6 +1,6 @@
-import { NodeCrypto } from "@effect/platform-node";
+import { BunCrypto } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
-import { Approval } from "@rat-stack/capability/approval";
+import { Approval } from "@mighty-board/capability/approval";
 import {
   FlagActor,
   FlagJournal,
@@ -8,12 +8,12 @@ import {
   FlagExit,
   FlagThreshold,
   FlagTarget,
-} from "@rat-stack/core/flag-control";
+} from "@mighty-board/core/flag-control";
 import {
   flipFeatureFlag,
   recordFlagEvidence,
-} from "@rat-stack/core/flag-write-capabilities";
-import { Flags, defineFlag } from "@rat-stack/core/flags";
+} from "@mighty-board/core/flag-write-capabilities";
+import { Flags, defineFlag } from "@mighty-board/core/flags";
 import { Effect, Exit, Layer, Schema } from "effect";
 import * as Arbitrary from "effect/Arbitrary";
 import { TestClock } from "effect/testing";
@@ -284,5 +284,5 @@ it.effect.prop(
         Effect.provide(layer),
         Effect.provideService(FlagActor, "model-caller")
       );
-    }).pipe(Effect.provide(NodeCrypto.layer))
+    }).pipe(Effect.provide(BunCrypto.layer))
 );

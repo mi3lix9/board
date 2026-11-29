@@ -10,8 +10,6 @@ import type {
   Variable,
 } from "@oxlint/plugins";
 
-import { auditedStringRegexes } from "../apps/site/scripts/source-regex-policy.ts";
-
 type RuleContext = Context;
 
 type NodeOfType<Type extends ESTree.Node["type"]> = Extract<
@@ -1371,215 +1369,9 @@ const watchEffectActors = defineRule({
     },
     messages: {
       unwatched:
-        'This createEffectActor result is never passed to watchActor. Without it, rat_list_actors cannot see this machine. Fix: call `watchActor("<machine>", actor)` from `@rat-stack/capability/actor-watch` after `createEffectActor`; it is a no-op until devtools provides a watcher.',
+        'This createEffectActor result is never passed to watchActor. Without it, rat_list_actors cannot see this machine. Fix: call `watchActor("<machine>", actor)` from `@mighty-board/capability/actor-watch` after `createEffectActor`; it is a no-op until devtools provides a watcher.',
     },
     type: "suggestion",
-  },
-});
-
-const isLearnSnippet = (filename: string) =>
-  /(?:^|\/)\.brain\/data\/learn-cards\/.+\.ts$/u.test(filename);
-
-const primitiveServiceTypes = new Set([
-  "TSAnyKeyword",
-  "TSBigIntKeyword",
-  "TSBooleanKeyword",
-  "TSLiteralType",
-  "TSNumberKeyword",
-  "TSStringKeyword",
-  "TSSymbolKeyword",
-  "TSUnknownKeyword",
-]);
-
-const serviceDeclaration = (superClass: ESTree.Expression | null) => {
-  if (superClass?.type !== "CallExpression") {
-    return null;
-  }
-
-  const factory = superClass.callee;
-
-  if (
-    factory.type !== "CallExpression" ||
-    factory.callee.type !== "MemberExpression" ||
-    staticPropertyName(factory.callee) !== "Service"
-  ) {
-    return null;
-  }
-
-  const [key] = superClass.arguments;
-
-  return {
-    key: key === undefined || key.type === "SpreadElement" ? null : key,
-    operations: factory.typeArguments?.params[1] ?? null,
-  };
-};
-
-const staticLayerOf = (body: ESTree.ClassBody) =>
-  body.body.find(
-    (member) =>
-      member.type === "PropertyDefinition" &&
-      member.static &&
-      member.key.type === "Identifier" &&
-      member.key.name === "layer"
-  );
-
-const learnSnippetIdiom = defineRule({
-  create(context) {
-    if (!isLearnSnippet(workspacePath(context.filename))) {
-      return {};
-    }
-
-    const checkService = (node: ESTree.Class) => {
-      const service = serviceDeclaration(node.superClass);
-
-      if (service === null) {
-        return;
-      }
-
-      if (
-        service.operations !== null &&
-        primitiveServiceTypes.has(service.operations.type)
-      ) {
-        context.report({ messageId: "operations", node: service.operations });
-      }
-
-      const key = service.key === null ? null : stringValue(service.key);
-
-      if (key === null || !key.includes("/")) {
-        context.report({
-          messageId: "namespacedKey",
-          node: service.key ?? node,
-        });
-      }
-
-      const layer = staticLayerOf(node.body);
-
-      const className = node.id?.name;
-
-      const usesOf =
-        layer !== undefined &&
-        className !== undefined &&
-        context.sourceCode.getText(layer).includes(`${className}.of(`);
-
-      if (!usesOf) {
-        context.report({ messageId: "staticLayer", node: layer ?? node });
-      }
-    };
-
-    return {
-      CallExpression(node) {
-        if (
-          node.callee.type === "MemberExpression" &&
-          staticPropertyName(node.callee)?.startsWith("provideService") === true
-        ) {
-          context.report({ messageId: "provideLayer", node });
-        }
-      },
-      ClassDeclaration: checkService,
-      ClassExpression: checkService,
-    };
-  },
-  meta: {
-    docs: {
-      description:
-        "Keep learn card snippets on the installed effect/AGENTS.md service idiom.",
-    },
-    messages: {
-      namespacedKey:
-        'This service key has no namespace. Two services with the same bare key share one identifier. Fix: give the service a namespaced key such as `"myapp/Greeter"`.',
-      operations:
-        "This service holds a primitive value instead of operations. A service is a set of effectful operations, and a primitive belongs in Config or a Context.Reference. Fix: shape the service as operations, for example `{ readonly greet: (name: string) => Effect.Effect<string> }`.",
-      provideLayer:
-        "This provides the service with provideService. A provideService call hides how the implementation is built. Fix: provide the service's static layer at the edge with `Effect.provide(Service.layer)`.",
-      staticLayer:
-        "This service has no static layer beside it. The implementation belongs beside the interface, where a reader finds both. Fix: attach `static readonly layer` to the service and build its value with `Service.of(...)`.",
-    },
-    type: "problem",
-  },
-});
-
-const rawSourceNames = new Set([
-  "frontmatter",
-  "markdown",
-  "rawText",
-  "source",
-  "sourceText",
-  "svx",
-]);
-
-const isRawSourceIdentifier = (node: ESTree.Node) =>
-  node.type === "Identifier" && rawSourceNames.has(node.name);
-
-const auditedExpressions = new Set(
-  auditedStringRegexes
-    .filter((entry) => entry.reason !== "")
-    .map((entry) => entry.expression)
-);
-
-const auditedContentRegex = defineRule({
-  create(context) {
-    const requireAudit = (node: ESTree.Node) => {
-      const expression = context.sourceCode.getText(node);
-
-      if (!auditedExpressions.has(expression)) {
-        context.report({ data: { expression }, messageId: "unaudited", node });
-      }
-    };
-
-    return {
-      CallExpression(node) {
-        const { callee } = node;
-
-        if (
-          callee.type !== "MemberExpression" ||
-          callee.property.type !== "Identifier"
-        ) {
-          return;
-        }
-
-        const method = callee.property.name;
-
-        const sourceArgument =
-          (method === "exec" || method === "test") &&
-          node.arguments.some(isRawSourceIdentifier);
-
-        const sourceReceiver =
-          (method === "match" ||
-            method === "matchAll" ||
-            method === "search") &&
-          isRawSourceIdentifier(callee.object);
-
-        if (sourceArgument || sourceReceiver) {
-          context.report({ messageId: "sourceRegex", node });
-        }
-      },
-      Literal(node) {
-        if ("regex" in node && node.regex !== undefined) {
-          requireAudit(node);
-        }
-      },
-      NewExpression(node) {
-        if (
-          node.callee.type === "Identifier" &&
-          node.callee.name === "RegExp"
-        ) {
-          requireAudit(node);
-        }
-      },
-    };
-  },
-  meta: {
-    docs: {
-      description:
-        "Keep regular expressions in the content pipeline to audited expressions over parsed values, never over svx source.",
-    },
-    messages: {
-      sourceRegex:
-        "A regular expression over raw svx source is forbidden. A regex over source breaks on the nesting, fences, and quoting the parser handles. Fix: parse the source with `apps/site/scripts/svx-ast.ts` and match parsed values instead.",
-      unaudited:
-        "Unaudited regular expression {{expression}}. Every content regex carries a recorded reason, so source matching stays reviewable. Fix: match a parsed value, or add the expression and its reason to `apps/site/scripts/source-regex-policy.ts`.",
-    },
-    type: "problem",
   },
 });
 
@@ -1601,7 +1393,7 @@ const flagRemovalDate = defineRule({
           !direct &&
           !(
             identity?.name === "defineFlag" &&
-            /^@rat-stack\/(?:core\/flags|flags)$/u.test(identity.module)
+            /^@mighty-board\/(?:core\/flags|flags)$/u.test(identity.module)
           )
         ) {
           return;
@@ -1817,10 +1609,8 @@ export default definePlugin({
   rules: {
     "acquire-release-constructs-in-acquire-body":
       acquireReleaseConstructsInAcquireBody,
-    "audited-content-regex": auditedContentRegex,
     "contract-binding-matches-name": contractBindingMatchesName,
     "flag-removal-date": flagRemovalDate,
-    "learn-snippet-idiom": learnSnippetIdiom,
     "no-hand-rolled-hex": noHandRolledHex,
     "no-module-level-mutable-state": noModuleLevelMutableState,
     "no-shared-pending-cache": noSharedPendingCache,

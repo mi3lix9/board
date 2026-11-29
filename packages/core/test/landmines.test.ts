@@ -1,4 +1,4 @@
-import { NodeServices } from "@effect/platform-node";
+import { BunServices } from "@effect/platform-bun";
 import { it as effectIt } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
@@ -210,5 +210,5 @@ effectIt.effect(
           ["test", ["reads"], "timeout", "30000"],
         ])
       );
-    }).pipe(Effect.provide(NodeServices.layer))
+    }).pipe(Effect.provide(BunServices.layer))
 );

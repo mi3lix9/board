@@ -4,7 +4,7 @@ This package is rat-stack's declaration of [alchemy-turbo-cache](https://github.
 
 ## Declaration and installation
 
-`src/index.ts` default-exports the cartridge so Alchemy loads the same declaration inside the Worker runtime. The Stack still includes it with `yield* turboCache` from `@rat-stack/turbo-cache`.
+`src/index.ts` default-exports the cartridge so Alchemy loads the same declaration inside the Worker runtime. The Stack still includes it with `yield* turboCache` from `@mighty-board/turbo-cache`.
 
 The dependency is `github:joelhooks/alchemy-turbo-cache#b38115bee650aceb6e7dd1eb503209a4d32a5381`, version `0.1.0`. It is not on npm. pnpm builds its exports during Git dependency preparation. `allowBuilds.alchemy-turbo-cache` authorizes that reviewed prepare script. No tarball is vendored. A fresh install needs GitHub access as well as the existing registry access.
 
@@ -32,7 +32,7 @@ A reader can see the team's artifacts, so it is not a confidentiality boundary w
 After the desk deploys and approves the account, stage and receiver:
 
 ```sh
-pnpm turbo-cache:token --team rat-stack --stage prod -- <trusted-command> [args]
+bunx turbo-cache:token --team rat-stack --stage prod -- <trusted-command> [args]
 ```
 
 The role defaults to `writer`. For read-only consumers, add `--role reader` before `-- <trusted-command>`. Reader handoff requires a completed reader resource and never falls back to the writer. Configure those consumers with `TURBO_CACHE=remote:r`; this change declares the reader but does not distribute it.
@@ -45,9 +45,9 @@ Only the trusted receiver's stdin gets the token. Receiver output is suppressed.
 
 ## Checks
 
-Run `pnpm --filter @rat-stack/turbo-cache test`. The seam test starts the installed cartridge in local workerd, checks the exact four resource FQNs, and hands each generated credential to a subprocess that authenticates against the Worker. The reader subprocess also proves PUT returns 403. Upstream owns protocol property tests, the real Turbo REMOTE-hit test and token safety tests.
+Run `pnpm --filter @mighty-board/turbo-cache test`. The seam test starts the installed cartridge in local workerd, checks the exact four resource FQNs, and hands each generated credential to a subprocess that authenticates against the Worker. The reader subprocess also proves PUT returns 403. Upstream owns protocol property tests, the real Turbo REMOTE-hit test and token safety tests.
 
-`apps/site/scripts/startup-report.ts` still bundles this entry through Alchemy and reports its size. Run `pnpm turbo run check test build` before shipping. Local checks do not prove live lifecycle deletion, account access or GitHub secret delivery.
+`apps/site/scripts/startup-report.ts` still bundles this entry through Alchemy and reports its size. Run `bunx turbo run check test build` before shipping. Local checks do not prove live lifecycle deletion, account access or GitHub secret delivery.
 
 ## Remove the cartridge
 
@@ -56,6 +56,6 @@ Run `pnpm --filter @rat-stack/turbo-cache test`. The seam test starts the instal
 3. Remove the `TurboCache` entry from `apps/site/scripts/startup-report.ts`.
 4. Remove the root `turbo-cache:token` script and `allowBuilds.alchemy-turbo-cache` entry, then refresh the lockfile.
 5. Remove `.brain/areas/turbo-cache.svx` and clear the GitHub cache credentials through the authorized owner.
-6. Run `pnpm turbo run check test build`.
+6. Run `bunx turbo run check test build`.
 
 Removing a declaration does not destroy retained production resources. The desk owns any later resource deletion. See `PROVENANCE.md` for the implementation's origin.

@@ -1,4 +1,4 @@
-import { NodeServices } from "@effect/platform-node";
+import { BunServices } from "@effect/platform-bun";
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Exit, Layer, Option, Queue, Schema, Terminal } from "effect";
 import { CliOutput, Command } from "effect/cli";
@@ -65,7 +65,7 @@ const TestLayer = Layer.mergeAll(
   TestConsole.layer,
   CliOutput.layer(CliOutput.defaultFormatter({ colors: false })),
   Greeter.layer
-).pipe(Layer.provideMerge(NodeServices.layer));
+).pipe(Layer.provideMerge(BunServices.layer));
 
 const run = <const Name extends string, Input, E, R, ContextInput>(
   command: Command.Command<Name, Input, ContextInput, E, R>,

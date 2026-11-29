@@ -21,7 +21,7 @@ const report = () => {
 
   if (Option.isNone(surface) || positionals.length > 1) {
     process.stderr.write(
-      "Turbo report arguments are invalid. The report needs a known surface and at most one summary directory. Fix: run `pnpm turbo:summary --surface local .turbo/runs`.\n"
+      "Turbo report arguments are invalid. The report needs a known surface and at most one summary directory. Fix: run `bunx turbo:summary --surface local .turbo/runs`.\n"
     );
 
     return;
@@ -35,7 +35,7 @@ const report = () => {
 
   if (files.length === 0) {
     process.stderr.write(
-      "No Turbo summaries found. Cache telemetry is unavailable for this run. Fix: run Turbo with `--summarize` and retry `pnpm turbo:summary`.\n"
+      "No Turbo summaries found. Cache telemetry is unavailable for this run. Fix: run Turbo with `--summarize` and retry `bunx turbo:summary`.\n"
     );
   }
 
@@ -66,6 +66,6 @@ try {
   report();
 } catch {
   process.stderr.write(
-    "Turbo telemetry could not be read. Reporting does not change the check result. Fix: run Turbo with `--summarize`, then retry `pnpm turbo:summary`.\n"
+    "Turbo telemetry could not be read. Reporting does not change the check result. Fix: run Turbo with `--summarize`, then retry `bunx turbo:summary`.\n"
   );
 }

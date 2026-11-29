@@ -101,7 +101,7 @@ If no durable record exists, call the work best-effort. A running fiber, an in-m
 5. Put the primitive at one seam. Read the timeout from a `Context.Reference` or Config, never a literal.
 6. Write a property or model test that generates the slow case and the crash.
 7. Plant the bug. The test must fail. Restore the code.
-8. Run `pnpm turbo run check test build`.
+8. Run `bunx turbo run check test build`.
 
 ## Principles, ranked
 

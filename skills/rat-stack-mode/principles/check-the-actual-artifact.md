@@ -8,6 +8,6 @@ Inspect the changed artifact and exercise the behavior it claims. Report code-re
 
 **Example:** `.brain/areas/analytics.svx` separates a visitor cookie from proof of warehouse delivery.
 
-**Held by:** `pnpm turbo run check test build`; review for runtime and deployment readback.
+**Held by:** `bunx turbo run check test build`; review for runtime and deployment readback.
 
 **Prior art:** Adapted from pstack's `principle-prove-it-works` by Lauren Tan (MIT, `skills/rat-stack-mode/LICENSE-pstack`).

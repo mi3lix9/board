@@ -98,7 +98,7 @@ XState owns states and moves between them. Effect owns side effects, errors, ser
 
 ## 4. Run it inside Effect
 
-Start the machine with `createEffectActor`. Do not use XState's `createActor`. Hand the actor to `watchActor` from `@rat-stack/capability/actor-watch`, then wait for it with `join` inside `Effect.scoped`:
+Start the machine with `createEffectActor`. Do not use XState's `createActor`. Hand the actor to `watchActor` from `@mighty-board/capability/actor-watch`, then wait for it with `join` inside `Effect.scoped`:
 
 ```ts nocheck="Template with placeholder Thing names; packages/core/src/inspect-machine.ts is the compiled original."
 export const runThingMachine = Effect.fn("runThingMachine")(function* (
@@ -160,5 +160,5 @@ The `xstate-effect/no-inline-effect` rule blocks inline Effect logic. Fix the co
 ## 6. Finish
 
 ```sh
-pnpm turbo run check test build
+bunx turbo run check test build
 ```

@@ -30,7 +30,7 @@ Use this map with Cloudflare's [security-audit skill](/skills/security-audit). I
 
 ## Secrets and configuration
 
-[.env.schema](https://github.com/joelhooks/rat-stack/blob/52bf4d6809fca811bb627c2c24f5ed6c28f7d730/.env.schema) declares environment variables and secret annotations. [package.json](https://github.com/joelhooks/rat-stack/blob/52bf4d6809fca811bb627c2c24f5ed6c28f7d730/package.json) runs `varlock load` in `pnpm check` and `pnpm env:check`. [AGENTS.md](https://github.com/joelhooks/rat-stack/blob/52bf4d6809fca811bb627c2c24f5ed6c28f7d730/AGENTS.md) requires variable declarations there and forbids reading `.env.local` directly. Alchemy authentication uses profiles.
+[.env.schema](https://github.com/joelhooks/rat-stack/blob/52bf4d6809fca811bb627c2c24f5ed6c28f7d730/.env.schema) declares environment variables and secret annotations. [package.json](https://github.com/joelhooks/rat-stack/blob/52bf4d6809fca811bb627c2c24f5ed6c28f7d730/package.json) runs `varlock load` in `bun run check` and `bun run env:check`. [AGENTS.md](https://github.com/joelhooks/rat-stack/blob/52bf4d6809fca811bb627c2c24f5ed6c28f7d730/AGENTS.md) requires variable declarations there and forbids reading `.env.local` directly. Alchemy authentication uses profiles.
 
 ## Retained resources
 

@@ -1,13 +1,13 @@
-import { NodeCrypto } from "@effect/platform-node";
+import { BunCrypto } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
-import { Approval } from "@rat-stack/capability/approval";
+import { Approval } from "@mighty-board/capability/approval";
 import {
   FlagJournal,
   FlagLedger,
   FlagTarget,
   flagPartition,
-} from "@rat-stack/core/flag-control";
-import { flipFeatureFlag } from "@rat-stack/core/flag-write-capabilities";
+} from "@mighty-board/core/flag-control";
+import { flipFeatureFlag } from "@mighty-board/core/flag-write-capabilities";
 import {
   FlagStorageError,
   Flags,
@@ -15,7 +15,7 @@ import {
   eventsEnabled,
   eventsIdentityMode,
   defineFlag,
-} from "@rat-stack/core/flags";
+} from "@mighty-board/core/flags";
 import {
   ConfigProvider,
   Deferred,
@@ -186,7 +186,7 @@ it.effect(
         expect(page.changes[0]?.outcome).toBe("Pending");
         expect(page.changes[0]?.ageMillis).toBe(100);
       }).pipe(Effect.provide(Layer.merge(layer, Approval.allowAll)));
-    }).pipe(Effect.provide(NodeCrypto.layer))
+    }).pipe(Effect.provide(BunCrypto.layer))
 );
 
 it.effect(
@@ -228,7 +228,7 @@ it.effect(
           (yield* FlagLedger.use((ledger) => ledger.read(switchFlag.name))).rung
         ).toBe("off");
       }).pipe(Effect.provide(layer));
-    }).pipe(Effect.scoped, Effect.provide(NodeCrypto.layer))
+    }).pipe(Effect.scoped, Effect.provide(BunCrypto.layer))
 );
 
 it.effect.prop(
@@ -327,7 +327,7 @@ it.effect(
 
         return yield* Effect.void;
       }).pipe(Effect.provide(Layer.merge(layer, Approval.allowAll)));
-    }).pipe(Effect.provide(NodeCrypto.layer))
+    }).pipe(Effect.provide(BunCrypto.layer))
 );
 
 const scopedSwitch = defineFlag("SCOPED_SWITCH", Schema.Boolean, {

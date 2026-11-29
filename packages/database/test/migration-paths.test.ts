@@ -1,7 +1,7 @@
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 
-import { NodeServices } from "@effect/platform-node";
+import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
 import { Effect, Path, Schema } from "effect";
 
@@ -57,5 +57,5 @@ it.effect("loads migrations when the process runs outside the package", () =>
       Effect.sync(() => {
         process.chdir(originalDirectory);
       })
-  ).pipe(Effect.provide(NodeServices.layer))
+  ).pipe(Effect.provide(BunServices.layer))
 );

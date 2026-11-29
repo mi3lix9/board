@@ -7,8 +7,9 @@
       {
         "name": "@effect/language-service",
         "allowedUnstableApis": [
+          "@effect/platform-bun/BunCrypto",
           "@effect/platform-node-shared/NodeCrypto",
-          "@effect/platform-node/NodeRuntime",
+          "@effect/platform-bun/BunRuntime",
           "@effect/vitest",
           "effect/Arbitrary"
         ]

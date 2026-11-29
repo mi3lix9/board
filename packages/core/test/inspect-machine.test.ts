@@ -1,4 +1,4 @@
-import { NodeServices } from "@effect/platform-node";
+import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
 import { createEffectActor, join } from "@xstate/effect";
 import { Cause, Effect, FileSystem, Layer, Path, Schema } from "effect";
@@ -11,7 +11,7 @@ import {
 } from "../src/inspect-machine.js";
 import { FileStatsError } from "../src/stats.js";
 
-const TestLayer = Layer.provideMerge(FileInspector.layer, NodeServices.layer);
+const TestLayer = Layer.provideMerge(FileInspector.layer, BunServices.layer);
 
 const runMachine = Effect.fn("runMachine")(function* runMachine(path: string) {
   const actor = yield* createEffectActor(inspectMachine, { input: { path } });

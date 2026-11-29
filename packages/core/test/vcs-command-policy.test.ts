@@ -32,7 +32,7 @@ const bypasses = [
   "export LEFTHOOK=0",
   "HUSKY=0 git commit -m wip",
   "LEFTHOOK_EXCLUDE=check git commit -m wip",
-  "pnpm exec lefthook uninstall",
+  "bunx lefthook uninstall",
   "rm -rf .git/hooks",
   "echo exit 0 > .git/hooks/pre-commit",
   "cat noop >> .git/hooks/pre-commit",
@@ -56,7 +56,7 @@ const ordinary = [
   "git config --get core.hooksPath",
   "ls .git/hooks",
   "cat .git/hooks/pre-commit",
-  "pnpm check",
+  "bun run check",
   "grep -rn no-verify docs",
   "some-tool --no-verify",
   "LEFTHOOK=1 git commit -m wip",
@@ -68,9 +68,9 @@ const messages = Arbitrary.schema(Schema.String);
 
 describe("vcs command policy", () => {
   it("leaves unrelated shell commands unchanged", () => {
-    expect(applyCommandPolicy("pnpm test")).toEqual({
+    expect(applyCommandPolicy("bun run test")).toEqual({
       action: "allow",
-      command: "pnpm test",
+      command: "bun run test",
     });
   });
 

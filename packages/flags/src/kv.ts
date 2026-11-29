@@ -9,19 +9,19 @@ import {
   flagPartition,
   validateFlagScope,
   validateFlagChangeQuery,
-} from "@rat-stack/core/flag-control";
-import type { ListFlagChangesInput } from "@rat-stack/core/flag-control";
+} from "@mighty-board/core/flag-control";
+import type { ListFlagChangesInput } from "@mighty-board/core/flag-control";
 import {
   FlagStateStore,
   flagLedgerEngine,
-} from "@rat-stack/core/flag-ledger-engine";
+} from "@mighty-board/core/flag-ledger-engine";
 import {
   FlagStorageError,
   Flags,
   decodeFlag,
   InvalidFlagValue,
-} from "@rat-stack/core/flags";
-import type { Flag } from "@rat-stack/core/flags";
+} from "@mighty-board/core/flags";
+import type { Flag } from "@mighty-board/core/flags";
 import { Clock, Effect, Layer, Schema } from "effect";
 
 import { InvalidFlagJournal } from "./invalid-flag-journal.js";

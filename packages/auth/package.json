@@ -1,5 +1,5 @@
 {
-  "name": "@rat-stack/auth",
+  "name": "@mighty-board/auth",
   "version": "0.1.0",
   "private": true,
   "files": [
@@ -40,15 +40,15 @@
     "typecheck": "effect-tsrs diagnostics --project tsconfig.json --strict --type-check",
     "typecheck:tsc": "tsc --noEmit -p tsconfig.json",
     "typecheck:fast": "tsrs --noEmit -p tsconfig.json",
-    "test": "vitest run",
+    "test": "bunx --bun vitest run",
     "build": "tsc -p tsconfig.build.json",
-    "check": "pnpm run typecheck",
-    "pretest": "pnpm run --silent build"
+    "check": "bun run typecheck",
+    "pretest": "bun run --silent build"
   },
   "dependencies": {
     "@alchemy.run/better-auth": "2.0.0-beta.87",
-    "@rat-stack/capability": "workspace:*",
-    "@rat-stack/database": "workspace:*",
+    "@mighty-board/capability": "workspace:*",
+    "@mighty-board/database": "workspace:*",
     "alchemy": "2.0.0-beta.87",
     "better-auth": "1.7.23",
     "drizzle-orm": "1.0.0-rc.5",
@@ -59,7 +59,7 @@
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261114.1",
     "@effect/vitest": "4.1.4",
-    "@rat-stack/devtools": "workspace:*",
+    "@mighty-board/devtools": "workspace:*",
     "@types/node": "24.19.2",
     "@types/pg": "8.23.1",
     "drizzle-kit": "1.0.0-rc.5",

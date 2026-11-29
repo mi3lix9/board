@@ -1,6 +1,6 @@
-import { flagControlDefaults } from "@rat-stack/core/flag-control";
-import { Flags, decodeFlag, validateFlagScope } from "@rat-stack/core/flags";
-import type { Flag } from "@rat-stack/core/flags";
+import { flagControlDefaults } from "@mighty-board/core/flag-control";
+import { Flags, decodeFlag, validateFlagScope } from "@mighty-board/core/flags";
+import type { Flag } from "@mighty-board/core/flags";
 import { Config, Effect, Layer, Schema } from "effect";
 
 export const configFlagsLayer = (registry: readonly Flag<unknown>[]) =>

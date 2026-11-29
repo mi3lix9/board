@@ -46,7 +46,7 @@ Declare:
 - A `kill` policy: default rung, previous rung, or an explicit refusal reason.
 - A `failurePolicy`. The default is `use-catalog-default`; use `refuse` when a fallback would be unsafe.
 
-Use `FlagExit`, `FlagThreshold`, `FlagKill`, and `FlagTarget` constructors from `@rat-stack/core/flag-control`.
+Use `FlagExit`, `FlagThreshold`, `FlagKill`, and `FlagTarget` constructors from `@mighty-board/core/flag-control`.
 
 The declaration rejects duplicate rung names or values. It also rejects a misplaced final exit or a first value different from the default.
 
@@ -73,7 +73,7 @@ Provide the [capability](/systems/capabilities) `Approval` [service](/lore/servi
 
 `flip_feature_flag` calls `implement`'s approval gate for climbs. For `off`, its audited [handler](/systems/capabilities) supplies an always-granted approval implementation. Test this path with a service that denies every other call.
 
-Use `cloudflareFlagControlLayer()` from `@rat-stack/flags/cloudflare` for the default ledger. For a child catalog, pass the definition returned by `defineFlagLedger(registry, deployOnly)`. Each flag and scope routes to its own Durable Object. The normal `cloudflareFlagsLayer` reads KV and never calls a Durable Object.
+Use `cloudflareFlagControlLayer()` from `@mighty-board/flags/cloudflare` for the default ledger. For a child catalog, pass the definition returned by `defineFlagLedger(registry, deployOnly)`. Each flag and scope routes to its own Durable Object. The normal `cloudflareFlagsLayer` reads KV and never calls a Durable Object.
 
 A projection is a copy derived from a committed value.
 
@@ -89,7 +89,7 @@ The DO commits the authoritative value, receipt, and dirty projection marker in 
 4. Crash after commit and before projection. Recreate the ledger, redrive, and prove the replica converges.
 5. Check readers during that gap. They may see an older value or the declared default.
 6. Keep the lifecycle model green.
-7. Run `pnpm turbo run check test build`.
+7. Run `bunx turbo run check test build`.
 8. Remove the flag and its call sites by `removeBy`, or make its final behavior permanent.
 
 Report the flag's purpose, owner, removal date, scopes, exits, approval boundary, selected adapter, and proof. Name provider behavior that local tests do not establish.

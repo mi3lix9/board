@@ -1,35 +1,7 @@
 import { createRequire } from "node:module";
 
-import foldkitRecommended from "@foldkit/oxlint-plugin/recommended.json" with { type: "json" };
 import { defineConfig } from "oxlint";
 import core from "ultracite/oxlint/core";
-
-const foldkitScope = (pattern: string) => `apps/web/src/${pattern}`;
-
-const foldkitSeverity = ([rule, severity]: readonly [string, string]) => {
-  if (severity === "error" || severity === "off") {
-    return [rule, severity] as const;
-  }
-
-  throw new Error(
-    `@foldkit/oxlint-plugin/recommended.json sets ${rule} to ${severity}. Map that severity in oxlint.config.ts before bumping the plugin.`
-  );
-};
-
-const foldkitRules = (rules: Readonly<Record<string, string>>) =>
-  Object.fromEntries(Object.entries(rules).map(foldkitSeverity));
-
-const foldkitOverrides = [
-  {
-    files: [foldkitScope("**/*.ts")],
-    rules: foldkitRules(foldkitRecommended.rules),
-  },
-  ...foldkitRecommended.overrides.map(({ excludeFiles, files, rules }) => ({
-    excludeFiles: excludeFiles?.map(foldkitScope),
-    files: files.map(foldkitScope),
-    rules: foldkitRules(rules),
-  })),
-];
 
 export default defineConfig({
   extends: [core],
@@ -48,7 +20,6 @@ export default defineConfig({
     "skills/security-audit/**",
   ],
   jsPlugins: [
-    { name: "foldkit", specifier: "@foldkit/oxlint-plugin" },
     createRequire(
       new URL("packages/core/package.json", import.meta.url)
     ).resolve("@xstate/effect/oxlint"),
@@ -73,24 +44,14 @@ export default defineConfig({
     typeAware: true,
   },
   overrides: [
-    ...foldkitOverrides,
     {
-      files: ["packages/catalog/**/*.ts", "apps/catalog/**/*.ts"],
+      files: ["packages/catalog/**/*.ts"],
       rules: {
         "unicorn/filename-case": [
           "error",
           { cases: { kebabCase: true, pascalCase: true } },
         ],
         "max-classes-per-file": ["error", 3],
-      },
-    },
-    {
-      files: ["packages/wiki/src/Wiki/**/*.ts"],
-      rules: {
-        "unicorn/filename-case": [
-          "error",
-          { cases: { kebabCase: true, pascalCase: true } },
-        ],
       },
     },
     {
@@ -127,16 +88,6 @@ export default defineConfig({
       files: ["apps/*/src/features/**", "apps/*/src/dev/features/**"],
       rules: {
         "rat-stack-boundaries/no-feature-transport": "error",
-      },
-    },
-    {
-      files: [
-        "apps/site/scripts/content-lib.ts",
-        "apps/site/scripts/generate-content.ts",
-        "apps/site/scripts/wiki-prose.ts",
-      ],
-      rules: {
-        "rat-stack-patterns/audited-content-regex": "error",
       },
     },
   ],
@@ -182,7 +133,6 @@ export default defineConfig({
     "oxc/no-accumulating-spread": "error",
     "promise/prefer-await-to-then": "error",
     "rat-stack-boundaries/no-browser-globals-on-server": "error",
-    "rat-stack-boundaries/no-code-snippets-in-runtime": "error",
     "rat-stack-boundaries/no-core-adapters": "error",
     "rat-stack-boundaries/no-cross-layer-imports": "error",
     "rat-stack-boundaries/no-devtools-in-production": "error",
@@ -190,7 +140,6 @@ export default defineConfig({
     "rat-stack-patterns/acquire-release-constructs-in-acquire-body": "error",
     "rat-stack-patterns/contract-binding-matches-name": "error",
     "rat-stack-patterns/flag-removal-date": "error",
-    "rat-stack-patterns/learn-snippet-idiom": "error",
     "rat-stack-patterns/no-hand-rolled-hex": "error",
     "rat-stack-patterns/no-module-level-mutable-state": "error",
     "rat-stack-patterns/no-shared-pending-cache": "error",

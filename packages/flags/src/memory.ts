@@ -2,14 +2,14 @@ import {
   FlagJournal,
   flagPartition,
   validateFlagScope,
-} from "@rat-stack/core/flag-control";
-import type { FlagPosition } from "@rat-stack/core/flag-control";
+} from "@mighty-board/core/flag-control";
+import type { FlagPosition } from "@mighty-board/core/flag-control";
 import {
   FlagStateStore,
   flagLedgerEngine,
-} from "@rat-stack/core/flag-ledger-engine";
-import { Flags, decodeFlag, InvalidFlagValue } from "@rat-stack/core/flags";
-import type { Flag } from "@rat-stack/core/flags";
+} from "@mighty-board/core/flag-ledger-engine";
+import { Flags, decodeFlag, InvalidFlagValue } from "@mighty-board/core/flags";
+import type { Flag } from "@mighty-board/core/flags";
 import { Effect, Layer, Option, Ref, Schema } from "effect";
 
 import { evaluateFlag, FlagRule } from "./evaluate.js";

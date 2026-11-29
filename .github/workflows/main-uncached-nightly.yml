@@ -28,20 +28,20 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 24.18.0
-      - name: Enable corepack pnpm
-        run: corepack enable && corepack prepare pnpm@11.3.0 --activate
+      - name: Use Bun 1.4.4
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Fetch pinned source objects
-        run: pnpm sources:fetch
+        run: bun install --frozen-lockfile
       - name: Check and test without cache reads
-        run: pnpm turbo run check test build --concurrency=1
+        run: bunx turbo run check test build --concurrency=1
       - name: Report Turbo cache story
         if: always()
         continue-on-error: true
         run: |
           mkdir -p .turbo
-          pnpm --silent turbo:summary --surface nightly --ref "$GITHUB_REF" | tee .turbo/cache-story.jsonl
+          bun run --silent turbo:summary --surface nightly --ref "$GITHUB_REF" | tee .turbo/cache-story.jsonl
           {
             printf '\n### Turbo cache story\n\n```json\n'
             cat .turbo/cache-story.jsonl

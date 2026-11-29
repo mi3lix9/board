@@ -1,4 +1,4 @@
-import { NodeRuntime, NodeServices } from "@effect/platform-node";
+import { BunRuntime, BunServices } from "@effect/platform-bun";
 import { Config, Effect, FileSystem, Path, Schema, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
@@ -45,7 +45,7 @@ const run = Effect.fn("runLandminesCheckCommand")(function* runCommand(
 
   if (output.status !== 0) {
     return yield* new LandminesCheckFailed({
-      message: `\`${program}\` exited ${output.status} during the Landmines check. Partial results cannot prove the baseline. Fix: inspect the output and rerun \`pnpm check:landmines\`.\n${output.stderr}\n${output.stdout}`,
+      message: `\`${program}\` exited ${output.status} during the Landmines check. Partial results cannot prove the baseline. Fix: inspect the output and rerun \`bun run check:landmines\`.\n${output.stderr}\n${output.stdout}`,
     });
   }
 
@@ -113,4 +113,4 @@ const check = Effect.gen(function* checkLandmines() {
     : new LandminesCheckFailed({ message: drift.join("\n") });
 });
 
-NodeRuntime.runMain(check.pipe(Effect.provide(NodeServices.layer)));
+BunRuntime.runMain(check.pipe(Effect.provide(BunServices.layer)));

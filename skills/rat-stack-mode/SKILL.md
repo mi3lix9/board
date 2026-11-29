@@ -105,8 +105,6 @@ Match every applicable playbook; a capability with new persistence matches capab
 - Stateful design, replacement, or read-model design: [uncomplect](/skills/uncomplect).
 - Pins, recurring bad patterns, or repository maintenance: [gardener](/skills/gardener).
 - Peer research or shared dependency updates: [find-peers](/skills/find-peers).
-- Cloud resources or unfamiliar deployment wiring: [learn-alchemy](/skills/learn-alchemy).
-- Unfamiliar stack integration: [learn-rat-stack](/skills/learn-rat-stack).
 - Crashes, flaky tests, wrong output, or slow runs: [investigate-a-failure](/skills/investigate-a-failure).
 
 `write-a-query`, `add-a-read-model`, and `explore-limits` are planned. Use applicable leaves and existing playbooks; identify uncovered steps explicitly.

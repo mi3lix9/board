@@ -3,8 +3,8 @@ import {
   FlagAtomicityRequired,
   FlagLedger,
   FlagTarget,
-} from "@rat-stack/core/flag-control";
-import { defineFlag } from "@rat-stack/core/flags";
+} from "@mighty-board/core/flag-control";
+import { defineFlag } from "@mighty-board/core/flags";
 import {
   Cause,
   Context,

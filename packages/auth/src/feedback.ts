@@ -331,6 +331,6 @@ type FeedbackIdentityService = Effect.Success<typeof makeFeedbackIdentity>;
 export class FeedbackIdentity extends Context.Service<
   FeedbackIdentity,
   FeedbackIdentityService
->()("@rat-stack/auth/FeedbackIdentity") {
+>()("@mighty-board/auth/FeedbackIdentity") {
   static readonly layer = Layer.effect(FeedbackIdentity, makeFeedbackIdentity);
 }

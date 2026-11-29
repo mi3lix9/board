@@ -1,144 +1,24 @@
 # Provenance
 
-rat-stack bans comments in code (see AGENTS.md). Credit for borrowed code lives here instead.
+mighty-board is a clone of [rat-stack](https://github.com/joelhooks/rat-stack) by Joel Hooks, MIT. The repository began as a copy of rat-stack and keeps its code, structure and conventions, with the changes named in `AGENTS.md`. Joel Hooks' copyright notice stays in `LICENSE` for the code carried over.
+
+The board's model is inspired by [vercel/board](https://github.com/vercel/board), Apache-2.0. No code was copied from it; the implementation is written from scratch and only the design ideas (channels, an ordered event log, per-channel grants, reading state) are borrowed.
+
+The repository bans comments in code (see AGENTS.md). Credit for borrowed code lives here instead.
 
 | Code | Origin | Notes |
 | --- | --- | --- |
 | `packages/core/test/layer-composition.test.ts`, `packages/core/test/fixtures/layer-composition/` | [effect-solutions](https://github.com/kitlangton/effect-solutions/blob/09f82e6c5c928e7232cd32daf04d7c6a830b63f7/packages/website/docs/04-services-and-layers.md) | adapted from effect-solutions by Kit Langton (MIT) @ 09f82e6. The same-instance versus separate-instance example becomes a counted-construction fixture with independently written services. |
-| `scripts/oxlint-plugin-xstate-effect.ts` | [statelyai/xstate](https://github.com/statelyai/xstate) `scripts/oxlint-plugin-xstate-effect.mjs` at `xstate@6.0.0-alpha.58` (commit `0748e1b`), MIT | Ported onto the typed `@oxlint/plugins` API with the same behavior. Diff the logic against upstream when refreshing. |
 | `scripts/oxlint-plugin-effect-tests.ts` | [t3code](https://github.com/pingdotgg/t3code) `oxlint-plugin-t3code/rules/no-manual-effect-runtime-in-tests.ts` | Adapted. |
 | `packages/core/src/config-service.ts` | [opencode](https://github.com/sst/opencode) `packages/opencode/src/effect/config-service.ts` | Pattern moved onto the Effect 4 API. |
 | `packages/capability/src/catalog.ts` | Executor's kernel IR and Cloudflare's Code Mode | Types for the code-mode `tools` object are generated from JSON Schema, never from Effect internals. |
 | `packages/capability/test/mcp-harness.ts` | Effect's own `McpServer` tests | The server layer becomes a web handler; a fetch shim keeps the session headers. |
-| `packages/capability/src/sandbox-subprocess.ts`, `packages/capability/test/sandbox-orphan.test.ts`, VM-timeout cases in `packages/capability/test/sandbox.test.ts` | ported from a downstream fix to the vendored capability package |  |
 | `skills/security-audit/` | [cloudflare/security-audit-skill](https://github.com/cloudflare/security-audit-skill/tree/c1c8a8c1471069fb0e188eeaff69b8e8db6564a8), MIT, Copyright (c) 2025-2026 Cloudflare, Inc. | `SKILL.md` is adapted for defensive review. Other upstream files are unchanged. `RAT-STACK.md` and `UPSTREAM.md` are local additions. See `LICENSE` and `UPSTREAM.md` there. |
 | `tools/oxlint/anti-slop/` | [dmmulroy/anti-slop](https://github.com/dmmulroy/anti-slop) at `c44ef22`, MIT; seven rules, their tests, and the Effect AST helper selectively merged from [K-Mistele/anti-slop](https://github.com/K-Mistele/anti-slop/tree/b7c1619b4d51b4815e89ba3700a975a6ec54b8c3), MIT | Vendored and owned; see `UPSTREAM.md` there for the exact selection, local diagnostics, tests, and rejected rules. Existing files retain upstream comments; new imports follow the local no-comments rule. |
 | `tools/oxlint/landmines/` | [interfere-inc/landmines](https://github.com/interfere-inc/landmines/tree/2536897dfd8cd57fb33b1eeadbb42b58a7f9de13), MIT | Four testing rules and selected fixtures adapted without an npm dependency; `no-test-doubles` keeps a narrow subset of upstream's matchers and adds Effect `Layer.mock`. `UPSTREAM.md` records the copied paths, the rejected matchers, and the local budget check. |
-| `apps/site/scripts/smartypants.ts` | [parse-latin](https://github.com/wooorm/parse-latin) and [retext-smartypants](https://github.com/retextjs/retext-smartypants), MIT, Copyright (c) Titus Wormer, as bundled in `mdsvex@0.12.8` | Ported to TypeScript over a reduced node model, without the backtick rule, so doubled backticks and apostrophes stay literal as in GFM. |
-| `apps/site/scripts/markdown-html.ts` | [mdast-util-to-hast](https://github.com/syntax-tree/mdast-util-to-hast) and [mdurl](https://github.com/markdown-it/mdurl) `encode`, MIT, as bundled in `mdsvex@0.12.8`; [Svelte](https://github.com/sveltejs/svelte) `clean_nodes` whitespace rules at `svelte@5.57.1`, MIT | Ported to keep the generated HTML unchanged after Svelte and mdsvex left the workspace. |
-| `apps/site/scripts/document-html.ts` (`arrowIcon`) | [Heroicons](https://heroicons.com) v2 24px outline `arrow-right`, MIT, Copyright (c) Tailwind Labs, Inc. | The arrow path is inlined as SVG; the package is not a dependency. |
-| `apps/site/scripts/document-html.ts` (copy prompt) | [Hugeicons](https://hugeicons.com) `@hugeicons/core-free-icons@4.3.5`, `Tick02Icon`, MIT, Copyright (c) 2025 Hugeicons | The checkmark path is inlined as SVG; the package is not a dependency. |
-
-## Open Graph cards (`packages/og`)
-
-The bundled JetBrains Mono Regular and Bold fonts come from the [JetBrains Mono Project Authors](https://github.com/JetBrains/JetBrainsMono) under the [SIL Open Font License](packages/og/assets/fonts/OFL.txt). The rat emoji (`1f400.svg`) comes from [Twemoji](https://github.com/jdecked/twemoji) under [CC BY 4.0](packages/og/assets/emoji/LICENSE.md).
 
 ## Turbo remote cache
 
 `packages/turbo-cache` now configures the MIT [alchemy-turbo-cache](https://github.com/joelhooks/alchemy-turbo-cache/tree/b38115bee650aceb6e7dd1eb503209a4d32a5381) package at `v0.1.0`, pinned as `github:joelhooks/alchemy-turbo-cache#b38115bee650aceb6e7dd1eb503209a4d32a5381`. That package was extracted from rat-stack. The duplicated protocol, state reader and credential handoff source and tests have been removed here; a local adoption test exercises the installed cartridge.
 
 The external package's implementation follows [Turbo's v2.11.9 API client](https://github.com/vercel/turborepo/blob/v2.11.9/crates/turborepo-api-client/src/lib.rs). Its protocol behavior also draws on the MIT [AdiRishi/turborepo-remote-cache-cloudflare](https://github.com/AdiRishi/turborepo-remote-cache-cloudflare/tree/b0aaab5c3063dd5f8d15e38e69398a0c040edcda) at `b0aaab5c3063dd5f8d15e38e69398a0c040edcda`. No upstream router, storage implementation or cron was copied. The external package retains those credits in its own `PROVENANCE.md`.
-
-## Motion (`packages/motion`)
-
-### Penner's easing equations (BSD-3-Clause)
-
-`packages/motion/src/easing.pure.ts` implements Robert Penner's easing equations: quad, cubic, quart, quint, sine, expo, circ, back, elastic and bounce, each in, out and in-out. The formulas are rewritten over normalized progress in [0, 1], not Penner's `(t, b, c, d)` signature. They keep his constants: the back overshoot 1.70158 (scaled by 1.525 for in-out), the elastic periods, and the bounce coefficients 7.5625 and 2.75. Because those constants follow his published code closely, his licence text follows.
-
-[Penner's terms of use](https://robertpenner.com/easing_terms_of_use.html), read 2026-11-02, offer the equations under the MIT License and the 3-Clause BSD License. rat-stack uses them under the BSD License:
-
-Copyright © 2001 Robert Penner
-
-Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
-
-- Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
-- Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
-- Neither the name of the author nor the names of contributors may be used to endorse or promote products derived from this software without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-
-### CSS easing functions
-
-`cubicBezier`, `steps` and the named presets follow the W3C [CSS Easing Functions Level 1](https://www.w3.org/TR/css-easing-1/) definitions of `cubic-bezier()`, `steps()` with its jump positions, `ease`, `ease-in`, `ease-out`, `ease-in-out`, `step-start` and `step-end`. The solver is ours: Newton's method from the input progress, with bisection when the slope flattens or Newton leaves [0, 1]. The golden values in `packages/motion/test/easing.test.ts` come from exact-rational bisection, computed separately with Python's `fractions` module.
-
-### OKLab
-
-`mixColor` in `packages/motion/src/interpolate.pure.ts` uses the OKLab matrices that Björn Ottosson published in [A perceptual color space for image processing](https://bottosson.github.io/posts/oklab/) (2020), which CSS Color 4 also adopts. The sRGB transfer functions follow the sRGB standard as CSS Color 4 states them.
-
-### Spring (idea only)
-
-`packages/motion/src/spring.pure.ts` takes only an idea from effect-motion: a fixed-step semi-implicit Euler integrator, a settle threshold followed by a snap, state held in the Model, and retargeting that keeps position and velocity. effect-motion has no licence, so its code was not opened, copied or paraphrased. The integrator, the substep accounting and the settle rule were written from the physics alone.
-
-## Raw reader table diagnosis
-
-[AugusDogus, PR #121](https://github.com/joelhooks/rat-stack/pull/121) identified that the Foldkit reader uses plain `remark-parse` without GFM table support. The fix replaces published Markdown tables with lists and checks rendered reader HTML. No renderer code from the pull request is copied.
-
-## OpenCode code-mode ideas (MIT)
-
-`packages/capability/src/catalog.ts`, `to-code-mode.ts`, the sandbox adapters, and their tests adapt discovery and execution ideas from [anomalyco/opencode](https://github.com/anomalyco/opencode/tree/dev/packages/codemode), inspected 2026-10-09. Sources: `README.md`, `src/codemode.ts`, and `src/tool-runtime.ts` (blob `f4ccc61d4c49a4f7572906559e5a4e2a11acdec9`).
-
-Budgeted round-robin discovery, weighted paginated search, diagnostics as data, admitted-call accounting, and execution limits are rewritten for our capability contracts. No interpreter, runtime dependency, or OpenAPI adapter is copied. Invocation, approval, and observation remain on rat-stack's existing path.
-
-## effect-cloudflare-foldkit-template
-
-Source: [just-be-dev/effect-cloudflare-foldkit-template](https://github.com/just-be-dev/effect-cloudflare-foldkit-template), commit `04851db8649501bfaf8d2712429074ba0290a10f` (`04851db`). License: MIT, per the author via Joel, 2026-10-08. The repository has no LICENSE file or manifest license field at that revision.
-
-- `.brain/resources/lore/cache-completed-values.svx` and `scripts/oxlint-plugin-patterns.ts` adapt the lifetime guidance from `docs/architecture.md` (Be explicit about lifetimes) and `docs/guardrails.md` (Request lifetime).
-- The rule implementation and its fixtures are ours. The ContentStore example comes from rat-stack PR #64.
-- `apps/web/src/AGENTS.md` adapts `src/ui/AGENTS.md` and `docs/guardrails.md`. The checked conventions come from Foldkit's `packages/create-foldkit-app/templates/base/FOLDKIT.md` at `foldkit@0.167.0` (MIT).
-- `apps/web/src/entry.server.ts`, `src/server/reader-document.ts`, and `vite.config.ts` follow Foldkit's `examples/ssg` document-rendering shape at `foldkit@0.167.0` (MIT). The reader metadata and preview response logic remain ours.
-- Reader, directory, document-browser, and dev-overlay widgets use `@foldkit/ui` render helpers, following `examples/ui-showcase` at `foldkit@0.167.0` (MIT). The views use this project's CSS tokens and hot-pink rule.
-- `apps/web/test/docs.story.test.ts` and `docs.scene.test.ts` adapt the testing approach from `src/ui/story.test.ts` and `src/ui/scene.test.ts`. They exercise rat-stack's document browser rather than the upstream counter.
-- The opt-in tracing composition adapts `src/platform/cloudflare/api.ts` and `src/platform/cloudflare/stack.ts`. It first targeted Alchemy `2.0.0-beta.80` and is now validated against `2.0.0-beta.83`. Its Website adapter builds a tracer per request. Its event-context design also follows Alchemy's `src/Cloudflare/Workers/CloudflareTracer.ts` (Apache-2.0, https://github.com/alchemy-run/alchemy). The local adapter and metadata-dropping policy are rewritten implementations. They use the installed dependency's API and add no exporter or dependency.
-
-## Wiki prose style warnings (MIT)
-
-`apps/site/scripts/wiki-prose-style.ts` adapts the history-word and contrast-framing patterns and quoted-span exclusion from [Tardigrade's documentation lint](https://github.com/clavia-labs/tardigrade/blob/3289804a949a476620dd8c3b55a74ea41415ce01/tools/docs-lint.ts), commit `3289804a949a476620dd8c3b55a74ea41415ce01`.
-
-The Markdown AST masking, warning-only integration, em-dash exclusions, and property tests are ours. No Bun runtime or dependency is imported.
-
-Copyright (c) 2026 Clavia, Inc.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-## Evidence-led feature flags
-
-The flag ladder in core, the Durable Object ledger in `packages/flags`, and `skills/add-a-feature-flag` adapt drovr's flag design at commit `97f3c98efb4af003c3b1de89846560544c62a7ad`.
-
-Source modules: the flags catalog, rung and flip models, ledger port, KV store, and Durable Object ledger. The implementation is rewritten for rat-stack's capability approval service, child-supplied read scope schemas, role names, and pending-before-gate audit lifecycle. No tenant declarations or credential policies are copied.
-
-## Shared waiters
-
-`rat-stack-patterns/shared-waiters` adapts drovr's `tools/oxlint/drovr-layers/shared-waiters.ts` at commit `13f075b3` (drovr #2348). The original rule catches unsafe Deferred and Semaphore construction outside class instances. This implementation uses rat-stack's import resolution, checks module const construction and class fields, and adds Cache, Ref, Queue, Latch, PubSub, PartitionedSemaphore, and TxSemaphore. Only instance fields whose class directly extends the imported Cloudflare DurableObject receive the class-field exemption; static fields and unrelated subclasses do not. There are no inherited path exceptions. Drovr #2344 and #2348 record the cross-request waiter incident: another caller could hang or receive a 503.
-
-The `answer-at-commit` and `bound-in-flight-work-with-keys` principles in `skills/durability/principles/` apply drovr's 2026-10-23 dispatch incident to the shared reference. Their "In rat-stack" sections name the seams rat-stack ships: join delivery, the intake sweep, and the application listing.
-
-## Durability skill references
-
-`skills/durability/SKILL.md` and `skills/durability/references/` merge Switchboard's research drafts of 2026-10-23: the ranked principles, the recovery-owner table, the bibliography, the Effect map, and the request budget. The Effect map was drafted against effect 4.0.5 and rechecked against the pinned 4.0.0 declarations.
-
-## Local deployment driver
-
-`packages/check-harness`, the service-port shape in `packages/deploy/src/deploy-runner.ts`, and `skills/ship` are ported from drovr (badass-courses), commit `6bfe63508539ee289564c4ef6a5768e26dca60b7`.
-
-Source paths: `packages/check-harness`, `packages/release-train/src/services/deploy-runner.ts`, `packages/release-train/src/services/alchemy-release.ts`, and `skills/ship`.
-
-The port removes project-specific orchestration. Deployment policy, the local Alchemy adapter and rat-stack smoke checks are new here.
-
-## Lucide bot icon (ISC)
-
-The inline bot SVG in the copy prompt in `apps/site/scripts/document-html.ts` comes from [Lucide's bot icon](https://github.com/lucide-icons/lucide/blob/main/icons/bot.svg).
-
-Copyright (c) 2026 Lucide Icons and Contributors
-
-Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
-
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-
-## Media
-
-| File | Origin | Notes |
-| --- | --- | --- |
-| `apps/site/content/tokenmaxx/snes-sfam-cartridges.jpg` | [Evan-Amos, Wikimedia Commons](https://commons.wikimedia.org/wiki/File:SNES-SFAM-Cartridges.jpg), [public domain (PD-self)](https://commons.wikimedia.org/wiki/Template:PD-self) | Photograph of a Super NES cartridge above a Super Famicom cartridge, 13 October 2011. Author's worldwide public-domain release verified on the Commons file page. Resized from 3720 × 1980 to 1400 × 745, JPEG quality 85; metadata stripped. Served at `/lore/cartridges/snes-sfam-cartridges.jpg`. |
-
-## Rule limits worth knowing
-
-`xstate-effect/no-inline-effect` flags an Effect created inside an inline enqueue callback or passed inline to `enq.spawn(...)`. It matches the enqueue parameter by name (`enq` or `enqueue`) and recognizes an Effect only by its root identifier `Effect`. So `enq(() => Effect.log("x"))` is reported, but an Effect from a helper (`enq(() => makeEffect())`), a renamed namespace import, or a `Stream` or `Layer` root is not. Widening it needs type information. | `scripts/oxlint-plugin-patterns.ts`, `no-hand-rolled-surface` and `no-browser-globals-on-server` in `scripts/oxlint-plugin-boundaries.ts` | [foldkit/foldkit](https://github.com/foldkit/foldkit) `packages/oxlint-plugin-foldkit` at `95fed7f`, MIT | Rule ideas translated to rat-stack's nouns and rewritten on `@oxlint/plugins`; no code copied. Mapping in `.brain/archives/projects/rat-devtools.svx`. | | `packages/devtools` | [foldkit/foldkit](https://github.com/foldkit/foldkit) `packages/devtools-mcp` at `95fed7f`, MIT | Tool shapes, path alphabet, and summary format follow Foldkit's devtools MCP; the implementation is ours. |
-
-## Worker autonomy ladder
-
-The "Worker autonomy ladder" section in `AGENTS.md`, its note in `VISION.md`, and `skills/rat-stack-mode/principles/own-your-wait.md` take their shape from [badass-courses/drovr#2362](https://github.com/badass-courses/drovr/pull/2362). The text is rewritten for the rat-stack template; no drovr-specific gates are copied.

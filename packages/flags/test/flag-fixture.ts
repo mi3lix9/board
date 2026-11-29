@@ -1,6 +1,6 @@
-import { FlagExit, FlagThreshold } from "@rat-stack/core/flag-control";
-import { defineFlag } from "@rat-stack/core/flags";
-import type { Flag } from "@rat-stack/core/flags";
+import { FlagExit, FlagThreshold } from "@mighty-board/core/flag-control";
+import { defineFlag } from "@mighty-board/core/flags";
+import type { Flag } from "@mighty-board/core/flags";
 import { Schema } from "effect";
 
 export const binaryLadder = <const A>(off: A, on: A): Flag<A>["rungs"] => [

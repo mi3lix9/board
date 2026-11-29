@@ -21,7 +21,7 @@
       {
         "name": "@effect/language-service",
         "ignoreEffectWarningsInTscExitCode": false,
-        "namespaceImportPackages": ["effect", "@effect/platform-node"],
+        "namespaceImportPackages": ["effect", "@effect/platform-bun"],
         "diagnosticSeverity": {
           "anyUnknownInErrorContext": "error",
           "unsafeEffectTypeAssertion": "error",

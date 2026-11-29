@@ -1,5 +1,5 @@
 {
-  "name": "@rat-stack/core",
+  "name": "@mighty-board/core",
   "version": "0.1.0",
   "private": true,
   "files": [
@@ -13,56 +13,6 @@
       "types": "./src/index.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
-    },
-    "./tokenmaxx-workshop": {
-      "types": "./src/tokenmaxx-workshop.ts",
-      "import": "./dist/tokenmaxx-workshop.js",
-      "default": "./dist/tokenmaxx-workshop.js"
-    },
-    "./tokenmaxx-help": {
-      "types": "./src/tokenmaxx-help.ts",
-      "import": "./dist/tokenmaxx-help.js",
-      "default": "./dist/tokenmaxx-help.js"
-    },
-    "./tokenmaxx-help-contracts": {
-      "types": "./src/tokenmaxx-help-contracts.ts",
-      "import": "./dist/tokenmaxx-help-contracts.js",
-      "default": "./dist/tokenmaxx-help-contracts.js"
-    },
-    "./tokenmaxx-help-guide": {
-      "types": "./src/tokenmaxx-help-guide.ts",
-      "import": "./dist/tokenmaxx-help-guide.js",
-      "default": "./dist/tokenmaxx-help-guide.js"
-    },
-    "./tokenmaxx-help-store": {
-      "types": "./src/tokenmaxx-help-store.ts",
-      "import": "./dist/tokenmaxx-help-store.js",
-      "default": "./dist/tokenmaxx-help-store.js"
-    },
-    "./workshop-contracts": {
-      "types": "./src/workshop-contracts.ts",
-      "import": "./dist/workshop-contracts.js",
-      "default": "./dist/workshop-contracts.js"
-    },
-    "./workshop-directory": {
-      "types": "./src/workshop-directory.ts",
-      "import": "./dist/workshop-directory.js",
-      "default": "./dist/workshop-directory.js"
-    },
-    "./cafe-people": {
-      "types": "./src/cafe-people.ts",
-      "import": "./dist/cafe-people.js",
-      "default": "./dist/cafe-people.js"
-    },
-    "./cafe-directory": {
-      "types": "./src/cafe-directory.ts",
-      "import": "./dist/cafe-directory.js",
-      "default": "./dist/cafe-directory.js"
-    },
-    "./prompts": {
-      "types": "./src/prompts.ts",
-      "import": "./dist/prompts.js",
-      "default": "./dist/prompts.js"
     },
     "./flags": {
       "types": "./src/flags.ts",
@@ -89,70 +39,25 @@
       "import": "./dist/flag-capabilities.js",
       "default": "./dist/flag-capabilities.js"
     },
-    "./learn": {
-      "types": "./src/learn.ts",
-      "import": "./dist/learn.js",
-      "default": "./dist/learn.js"
-    },
     "./contracts": {
       "types": "./src/contracts.ts",
       "import": "./dist/contracts.js",
       "default": "./dist/contracts.js"
-    },
-    "./intake": {
-      "types": "./src/intake.ts",
-      "import": "./dist/intake.js",
-      "default": "./dist/intake.js"
-    },
-    "./join-interest": {
-      "types": "./src/join-interest.ts",
-      "import": "./dist/join-interest.js",
-      "default": "./dist/join-interest.js"
-    },
-    "./event-sink": {
-      "types": "./src/event-sink.ts",
-      "import": "./dist/event-sink.js",
-      "default": "./dist/event-sink.js"
-    },
-    "./events-off": {
-      "types": "./src/events-off.ts",
-      "import": "./dist/events-off.js",
-      "default": "./dist/events-off.js"
-    },
-    "./request-capture": {
-      "types": "./src/request-capture.ts",
-      "import": "./dist/request-capture.js",
-      "default": "./dist/request-capture.js"
-    },
-    "./web-crypto": {
-      "types": "./src/web-crypto.ts",
-      "import": "./dist/web-crypto.js",
-      "default": "./dist/web-crypto.js"
-    },
-    "./request-geo": {
-      "types": "./src/request-geo.ts",
-      "import": "./dist/request-geo.js",
-      "default": "./dist/request-geo.js"
-    },
-    "./interest": {
-      "types": "./src/interest.ts",
-      "import": "./dist/interest.js",
-      "default": "./dist/interest.js"
     }
   },
   "scripts": {
     "typecheck": "effect-tsrs diagnostics --project tsconfig.json --strict --type-check",
     "typecheck:tsc": "tsc --noEmit -p tsconfig.json",
     "typecheck:fast": "tsrs --noEmit -p tsconfig.json",
-    "typecheck:parity": "vitest run --config vitest.parity.config.ts",
-    "test": "vitest run",
+    "typecheck:parity": "bunx --bun vitest run --config vitest.parity.config.ts",
+    "test": "bunx --bun vitest run --exclude test/anti-slop-fork-rules.test.ts --exclude test/landmines.test.ts && bunx vitest run test/anti-slop-fork-rules.test.ts test/landmines.test.ts",
     "build": "tsc -p tsconfig.build.json",
-    "check": "pnpm run typecheck",
-    "pretest": "test -n \"$TURBO_HASH\" || pnpm run --silent build"
+    "check": "bun run typecheck",
+    "pretest": "test -n \"$TURBO_HASH\" || bun run --silent build"
   },
   "dependencies": {
-    "@effect/platform-node": "4.1.4",
-    "@rat-stack/capability": "workspace:*",
+    "@effect/platform-bun": "4.1.4",
+    "@mighty-board/capability": "workspace:*",
     "@xstate/effect": "1.0.0-beta.2",
     "effect": "4.1.4",
     "xstate": "6.0.0-beta.3"
@@ -160,7 +65,6 @@
   "devDependencies": {
     "@effect/vitest": "4.1.4",
     "@types/node": "24.19.2",
-    "tla-ts": "0.0.10",
     "typescript": "7.0.2",
     "vitest": "5.1.0"
   }

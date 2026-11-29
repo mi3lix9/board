@@ -39,7 +39,8 @@ export const makeMcpClient = Effect.fnUntraced(function* makeMcpClient<A, E>(
     input: Parameters<typeof globalThis.fetch>[0],
     init?: RequestInit
   ): Promise<Response> => {
-    const request = input instanceof Request ? input : new Request(input, init);
+    const request =
+      input instanceof Request ? input : new Request(String(input), init);
 
     if (sessionId !== null) {
       request.headers.set("Mcp-Session-Id", sessionId);

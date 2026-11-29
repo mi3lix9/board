@@ -1,48 +1,27 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- The Node HTTP server is the one place where nothing in Effect wraps the built-in: `NodeHttpServer.layer` takes a `node:http` server factory.
-import { createServer } from "node:http";
-
-import { NodeHttpServer } from "@effect/platform-node";
-import type { AnyCapability } from "@rat-stack/capability";
-import {
-  layerSubprocess,
-  toCodeMode,
-  toHttpApi,
-  toToolkit,
-} from "@rat-stack/capability";
-import { capabilities as coreCapabilities } from "@rat-stack/core";
-import { flagWriteCapabilities } from "@rat-stack/core/flag-write-capabilities";
-import { devtools, devtoolsLayer } from "@rat-stack/devtools";
-import { learnCapabilities } from "@rat-stack/learn";
-import { localLearnCapabilities } from "@rat-stack/learn/local";
+import { BunHttpServer } from "@effect/platform-bun";
+import type { AnyCapability } from "@mighty-board/capability";
+import { toHttpApi, toToolkit } from "@mighty-board/capability";
+import { capabilities as coreCapabilities } from "@mighty-board/core";
+import { flagWriteCapabilities } from "@mighty-board/core/flag-write-capabilities";
+import { devtools, devtoolsLayer } from "@mighty-board/devtools";
 import { Effect, Layer, Logger } from "effect";
 import { McpServer } from "effect/ai";
 import { HttpRouter } from "effect/http";
 import { HttpApiBuilder, HttpApiScalar } from "effect/http-api";
 
 import { mcpProtocols } from "./mcp-protocols.js";
-import { mcpSkills } from "./mcp-skills.js";
 import { VERSION } from "./version.js";
 
-export const capabilities = [
-  ...coreCapabilities,
-  ...learnCapabilities,
-] as const;
-
-export const cliCapabilities = [
-  ...coreCapabilities,
-  ...localLearnCapabilities,
-] as const;
+export const capabilities = coreCapabilities;
 
 export const commandCapabilities = [
-  ...cliCapabilities,
+  ...capabilities,
   ...flagWriteCapabilities,
 ] as const;
 
-export const http = toHttpApi("RatStack", capabilities);
+export const http = toHttpApi("MightyBoard", capabilities);
 
-export const tools = toToolkit(cliCapabilities);
-
-export const codeMode = toCodeMode(cliCapabilities);
+export const tools = toToolkit(capabilities);
 
 export const routes = Layer.merge(
   HttpApiBuilder.layer(http.api, { openapiPath: "/openapi.json" }).pipe(
@@ -54,15 +33,14 @@ export const routes = Layer.merge(
 export const SERVE_HOST = "127.0.0.1";
 
 export const serverLayer = (port: number) =>
-  NodeHttpServer.layer(() => createServer(), { host: SERVE_HOST, port });
+  BunHttpServer.layer({ hostname: SERVE_HOST, port });
 
 export const webServer = (port: number) =>
   HttpRouter.serve(routes).pipe(Layer.provide(serverLayer(port)));
 
 const stdio = McpServer.layerStdio({
-  name: "rat-stack",
+  name: "mighty-board",
   protocols: mcpProtocols,
-  registrations: mcpSkills,
   version: VERSION,
 });
 
@@ -94,7 +72,7 @@ const toolkitServer = <const Caps extends readonly AnyCapability[]>(
 export const devtoolsRoutes = withDevtools(
   capabilities,
   ({ capabilities: all, recorded }) => {
-    const api = toHttpApi("RatStack", recorded);
+    const api = toHttpApi("MightyBoard", recorded);
 
     return Layer.mergeAll(
       HttpApiBuilder.layer(api.api, { openapiPath: "/openapi.json" }).pipe(
@@ -104,7 +82,7 @@ export const devtoolsRoutes = withDevtools(
       toolkitServer(all).pipe(
         Layer.provide(
           McpServer.layerHttp({
-            name: "rat-stack-devtools",
+            name: "mighty-board-devtools",
             path: DEVTOOLS_MCP_PATH,
             protocols: mcpProtocols,
             version: VERSION,
@@ -122,24 +100,8 @@ export const devtoolsWebServer = (port: number) =>
   );
 
 export const mcpServer = {
-  codeMode: withStdio(
-    McpServer.toolkit(codeMode.toolkit).pipe(
-      Layer.provideMerge(codeMode.layer),
-      Layer.provide(layerSubprocess())
-    )
-  ),
   devtools: withStdio(
-    withDevtools(cliCapabilities, ({ capabilities: all }) => toolkitServer(all))
-  ).pipe(Layer.provide(devtoolsLayer())),
-  devtoolsCodeMode: withStdio(
-    withDevtools(cliCapabilities, ({ capabilities: all }) => {
-      const projected = toCodeMode(all);
-
-      return McpServer.toolkit(projected.toolkit).pipe(
-        Layer.provideMerge(projected.layer),
-        Layer.provide(layerSubprocess())
-      );
-    })
+    withDevtools(capabilities, ({ capabilities: all }) => toolkitServer(all))
   ).pipe(Layer.provide(devtoolsLayer())),
   tools: withStdio(
     McpServer.toolkit(tools.toolkit).pipe(Layer.provideMerge(tools.layer))

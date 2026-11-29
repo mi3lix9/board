@@ -1,5 +1,5 @@
 {
-  "name": "@rat-stack/database",
+  "name": "@mighty-board/database",
   "version": "0.1.0",
   "private": true,
   "files": [
@@ -31,10 +31,10 @@
     "typecheck": "effect-tsrs diagnostics --project tsconfig.json --strict --type-check",
     "typecheck:tsc": "tsc --noEmit -p tsconfig.json",
     "typecheck:fast": "tsrs --noEmit -p tsconfig.json",
-    "test": "vitest run",
+    "test": "bunx --bun vitest run",
     "build": "tsc -p tsconfig.build.json",
-    "check": "pnpm run typecheck",
-    "pretest": "pnpm run --silent build"
+    "check": "bun run typecheck",
+    "pretest": "bun run --silent build"
   },
   "dependencies": {
     "@alchemy.run/cloudflare": "2.0.0-beta.87",
@@ -48,7 +48,7 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261114.1",
-    "@effect/platform-node": "4.1.4",
+    "@effect/platform-bun": "4.1.4",
     "@effect/vitest": "4.1.4",
     "@electric-sql/pglite": "0.5.16",
     "@types/node": "24.19.2",

@@ -1,4 +1,4 @@
-import { NodeServices } from "@effect/platform-node";
+import { BunServices } from "@effect/platform-bun";
 import { describe, expect, it } from "@effect/vitest";
 import {
   Effect,
@@ -24,7 +24,7 @@ import {
   toRpc,
   toToolkit,
 } from "../src/index.js";
-import { invokerFor } from "../src/to-code-mode.js";
+import { invokerFor } from "../src/invoker.js";
 import { wireFailureSchema } from "../src/wire-failure.js";
 import { makeMcpClient, serverLayer } from "./mcp-harness.js";
 import { RequiredCauseFailure } from "./required-cause-failure.js";
@@ -317,7 +317,7 @@ describe("contract failure privacy", () => {
     Layer.mergeAll(
       TestConsole.layer,
       CliOutput.layer(CliOutput.defaultFormatter({ colors: false }))
-    ).pipe(Layer.provideMerge(NodeServices.layer))
+    ).pipe(Layer.provideMerge(BunServices.layer))
   )("local CLI diagnostic boundary", (test) => {
     test.effect(
       "keeps local failure causes without writing them to stdout",

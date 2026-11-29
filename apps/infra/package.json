@@ -1,5 +1,5 @@
 {
-  "name": "@rat-stack/infra",
+  "name": "@mighty-board/infra",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -7,23 +7,16 @@
     "typecheck": "effect-tsrs diagnostics --project tsconfig.json --strict --type-check",
     "typecheck:tsc": "tsc --noEmit -p tsconfig.json",
     "typecheck:fast": "tsrs --noEmit -p tsconfig.json",
-    "check": "pnpm run typecheck",
-    "test": "vitest run",
+    "check": "bun run typecheck",
+    "test": "bunx --bun vitest run",
     "plan": "alchemy plan",
     "deploy": "alchemy deploy",
-    "destroy": "alchemy destroy",
-    "predev": "pnpm --filter @rat-stack/site generate",
-    "dev": "alchemy dev",
-    "logs": "alchemy logs"
+    "destroy": "alchemy destroy"
   },
   "dependencies": {
     "@alchemy.run/cloudflare": "2.0.0-beta.87",
-    "@alchemy.run/domain": "2.0.0-beta.87",
-    "@alchemy.run/drizzle": "2.0.0-beta.87",
-    "@effect/platform-node": "4.1.4",
-    "@rat-stack/catalog-server": "workspace:*",
-    "@rat-stack/site": "workspace:*",
-    "@rat-stack/turbo-cache": "workspace:*",
+    "@effect/platform-bun": "4.1.4",
+    "@mighty-board/turbo-cache": "workspace:*",
     "alchemy": "2.0.0-beta.87",
     "effect": "4.1.4"
   },

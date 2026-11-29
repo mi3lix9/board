@@ -1,10 +1,10 @@
-import { NodeServices } from "@effect/platform-node";
+import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer, Path } from "effect";
 
 import { FileInspector } from "../src/index.js";
 
-const TestLayer = Layer.provideMerge(FileInspector.layer, NodeServices.layer);
+const TestLayer = Layer.provideMerge(FileInspector.layer, BunServices.layer);
 
 const writeTempFile = Effect.fn("writeTempFile")(function* writeTempFile(
   name: string,

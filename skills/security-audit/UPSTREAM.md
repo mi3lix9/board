@@ -12,11 +12,11 @@ The entry point `SKILL.md` is adapted for defensive review. The other upstream f
 2. Compare its `skills/security-audit/` and root `LICENSE` with this pinned revision.
 3. Review the diff before replacing the upstream files here. Preserve the local additions.
 4. Record the new full commit here and in `PROVENANCE.md`.
-5. Run `pnpm test:security-audit` and `pnpm turbo run check test build --concurrency=4`.
-6. Compare `pnpm --filter @rat-stack/site startup:check` before and after. Skill content belongs in static assets.
+5. Run `bun run test:security-audit` and `bunx turbo run check test build --concurrency=4`.
+6. Compare `pnpm --filter @mighty-board/site startup:check` before and after. Skill content belongs in static assets.
 
 ## Integration
 
 The website, well-known indexes, and MCP servers publish the defensive entry point and its approved companions: the license, upstream credit, boundary map, and report schema. The publisher selects these paths before reading their bytes. The other files in this directory are not part of the published bundle.
 
-The root lint and format configs exclude this vendored directory, following the scoped lint exclusion for `tools/oxlint/anti-slop/`. No rule severity changes. `pnpm test:security-audit` runs the unmodified Node validator suites without new dependencies; `pnpm test` includes it.
+The root lint and format configs exclude this vendored directory, following the scoped lint exclusion for `tools/oxlint/anti-slop/`. No rule severity changes. `bun run test:security-audit` runs the unmodified Node validator suites without new dependencies; `bun run test` includes it.

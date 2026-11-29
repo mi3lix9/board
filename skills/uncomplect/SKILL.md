@@ -139,7 +139,7 @@ PR #9 (`37b8ba9`) removed `onError: { target: "settled" }`. A first-attempt cras
 ### Undeclared deployment inputs
 
 - Look for resource deletes caused by configuration missing from the shell that runs deployment with unchanged code.
-- Declare deployment inputs in `.env.schema`; run `pnpm env:check`. Keep resource use in cartridge Layers, as in `packages/events/src/basin.ts`.
+- Declare deployment inputs in `.env.schema`; run `bun run env:check`. Keep resource use in cartridge Layers, as in `packages/events/src/basin.ts`.
 - AGENTS requires sign-off for plan deletions and replacements. **No fence yet** proving that plans do not depend on undeclared shell values; candidate: compare resource actions with required deploy configuration present and absent.
 
 On 2026-10-04, missing `EVENTS_*` deployment configuration produced three analytics deletes without a code change. Schema validation alone cannot prove the intended set of resources. Read the plan before applying it.
@@ -159,7 +159,7 @@ Apply `VISION.md`'s cartridge test:
 - The package owns its job and resources.
 - The package is easy to delete and replace.
 
-1. In an isolated checkout, remove the package and the line that provides its Layer or adds its resources to the Alchemy Stack. Run `pnpm turbo run check test build`.
+1. In an isolated checkout, remove the package and the line that provides its Layer or adds its resources to the Alchemy Stack. Run `bunx turbo run check test build`.
 2. Check that callers use its public interface, not internal implementation details.
 3. Ask whether its schemas, tests, and recorded runtime results support replacement within about one week.
 

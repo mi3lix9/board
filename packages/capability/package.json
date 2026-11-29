@@ -1,5 +1,5 @@
 {
-  "name": "@rat-stack/capability",
+  "name": "@mighty-board/capability",
   "version": "0.1.0",
   "private": true,
   "files": [
@@ -8,16 +8,6 @@
   ],
   "type": "module",
   "types": "./src/index.ts",
-  "imports": {
-    "#built-sandbox-service": {
-      "types": "./src/sandbox-service.ts",
-      "default": "./dist/sandbox-service.js"
-    },
-    "#built-sandbox-subprocess": {
-      "types": "./src/sandbox-subprocess.ts",
-      "default": "./dist/sandbox-subprocess.js"
-    }
-  },
   "exports": {
     ".": {
       "types": "./src/index.ts",
@@ -54,11 +44,6 @@
       "import": "./dist/implement.js",
       "default": "./dist/implement.js"
     },
-    "./skill-bundle": {
-      "types": "./src/skill-bundle.ts",
-      "import": "./dist/skill-bundle.js",
-      "default": "./dist/skill-bundle.js"
-    },
     "./toolkit": {
       "types": "./src/toolkit.ts",
       "import": "./dist/toolkit.js",
@@ -83,42 +68,22 @@
       "types": "./src/to-web-mcp.ts",
       "import": "./dist/to-web-mcp.js",
       "default": "./dist/to-web-mcp.js"
-    },
-    "./sandbox-port": {
-      "types": "./src/sandbox-port.ts",
-      "import": "./dist/sandbox-port.js",
-      "default": "./dist/sandbox-port.js"
-    },
-    "./sandbox": {
-      "types": "./src/sandbox-service.ts",
-      "import": "./dist/sandbox-service.js",
-      "default": "./dist/sandbox-service.js"
-    },
-    "./code-mode/execute": {
-      "types": "./src/to-code-mode.ts",
-      "import": "./dist/to-code-mode.js",
-      "default": "./dist/to-code-mode.js"
-    },
-    "./code-mode": {
-      "types": "./src/code-mode.ts",
-      "import": "./dist/code-mode.js",
-      "default": "./dist/code-mode.js"
     }
   },
   "scripts": {
     "typecheck": "effect-tsrs diagnostics --project tsconfig.json --strict --type-check",
     "typecheck:tsc": "tsc --noEmit -p tsconfig.json",
     "typecheck:fast": "tsrs --noEmit -p tsconfig.json",
-    "test": "vitest run",
+    "test": "bunx --bun vitest run",
     "build": "tsc -p tsconfig.build.json",
-    "check": "pnpm run typecheck",
-    "pretest": "test -n \"$TURBO_HASH\" || pnpm run --silent build"
+    "check": "bun run typecheck",
+    "pretest": "test -n \"$TURBO_HASH\" || bun run --silent build"
   },
   "dependencies": {
     "effect": "4.1.4"
   },
   "devDependencies": {
-    "@effect/platform-node": "4.1.4",
+    "@effect/platform-bun": "4.1.4",
     "@effect/vitest": "4.1.4",
     "@types/node": "24.19.2",
     "typescript": "7.0.2",

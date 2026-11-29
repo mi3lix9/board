@@ -1,4 +1,4 @@
-import { NodeServices } from "@effect/platform-node";
+import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
@@ -10,9 +10,9 @@ const RootManifest = Schema.fromJsonString(
   })
 );
 
-it.layer(NodeServices.layer)("lockfile guard", (test) => {
+it.layer(BunServices.layer)("lockfile guard", (test) => {
   test.effect(
-    "rejects duplicate keys even with a warm install cache, without repairing them",
+    "rejects a stale lockfile even with a warm install cache, without repairing it",
     () =>
       Effect.gen(function* verifiesFrozenLockfileGuard() {
         const fileSystem = yield* FileSystem.FileSystem;
@@ -35,11 +35,6 @@ it.layer(NodeServices.layer)("lockfile guard", (test) => {
           })
         );
 
-        yield* fileSystem.writeFileString(
-          path.join(directory, "pnpm-workspace.yaml"),
-          "packages: []\n"
-        );
-
         yield* fileSystem.makeDirectory(path.join(directory, "warm-fixture"));
         yield* fileSystem.writeFileString(
           path.join(directory, "warm-fixture/package.json"),
@@ -47,16 +42,14 @@ it.layer(NodeServices.layer)("lockfile guard", (test) => {
         );
 
         const installed = yield* spawner.exitCode(
-          ChildProcess.make(
-            "pnpm",
-            ["install", "--offline", "--ignore-scripts"],
-            { cwd: directory }
-          )
+          ChildProcess.make("bun", ["install", "--ignore-scripts"], {
+            cwd: directory,
+          })
         );
 
         expect(installed).toBe(0);
 
-        const lockfile = path.join(directory, "pnpm-lock.yaml");
+        const lockfile = path.join(directory, "bun.lock");
         const valid = yield* fileSystem.readFileString(lockfile);
 
         const guard = ChildProcess.make(
@@ -68,12 +61,27 @@ it.layer(NodeServices.layer)("lockfile guard", (test) => {
         expect(yield* spawner.exitCode(guard)).toBe(0);
         expect(yield* fileSystem.readFileString(lockfile)).toBe(valid);
 
-        const duplicate = `${valid}\nlockfileVersion: '9.0'\n`;
+        yield* fileSystem.makeDirectory(path.join(directory, "extra-fixture"));
+        yield* fileSystem.writeFileString(
+          path.join(directory, "extra-fixture/package.json"),
+          JSON.stringify({ name: "extra-fixture", version: "1.0.0" })
+        );
 
-        yield* fileSystem.writeFileString(lockfile, duplicate);
+        yield* fileSystem.writeFileString(
+          path.join(directory, "package.json"),
+          JSON.stringify({
+            devDependencies: {
+              "extra-fixture": "file:./extra-fixture",
+              "warm-fixture": "file:./warm-fixture",
+            },
+            name: "lockfile-guard-fixture",
+            packageManager: manifest.packageManager,
+            private: true,
+          })
+        );
 
         expect(yield* spawner.exitCode(guard)).not.toBe(0);
-        expect(yield* fileSystem.readFileString(lockfile)).toBe(duplicate);
+        expect(yield* fileSystem.readFileString(lockfile)).toBe(valid);
       })
   );
 });

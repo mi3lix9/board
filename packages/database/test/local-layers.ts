@@ -1,6 +1,6 @@
 import { MigrationError } from "@alchemy.run/sql/Migrations/Format";
 import type { SqlExecutor } from "@alchemy.run/sql/Migrations/Format";
-import { NodeCrypto, NodeServices } from "@effect/platform-node";
+import { BunCrypto, BunServices } from "@effect/platform-bun";
 import { PGlite } from "@electric-sql/pglite";
 import { desc, eq } from "drizzle-orm";
 import { drizzle as drizzlePostgres } from "drizzle-orm/pglite";
@@ -18,7 +18,7 @@ import { RunLogs as PostgresRunLogs } from "../src/schema/postgres.js";
 export class ControlledClock extends Context.Service<
   ControlledClock,
   { readonly setTime: (timestamp: number) => void }
->()("@rat-stack/database/test/ControlledClock") {}
+>()("@mighty-board/database/test/ControlledClock") {}
 
 const makeClock = () => {
   let now = 0;
@@ -217,8 +217,8 @@ const postgresClock = makeClock();
 export const localD1Layer = Layer.provideMerge(
   d1Layer,
   Layer.mergeAll(
-    NodeServices.layer,
-    NodeCrypto.layerSecureRandom,
+    BunServices.layer,
+    BunCrypto.layerSecureRandom,
     Layer.succeed(Clock.Clock, d1Clock.service),
     Layer.succeed(ControlledClock, d1Clock.control)
   )
@@ -227,8 +227,8 @@ export const localD1Layer = Layer.provideMerge(
 export const localPostgresLayer = Layer.provideMerge(
   postgresLayer,
   Layer.mergeAll(
-    NodeServices.layer,
-    NodeCrypto.layerSecureRandom,
+    BunServices.layer,
+    BunCrypto.layerSecureRandom,
     Layer.succeed(Clock.Clock, postgresClock.service),
     Layer.succeed(ControlledClock, postgresClock.control)
   )

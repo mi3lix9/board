@@ -5,7 +5,7 @@
       {
         "name": "@effect/language-service",
         "allowedUnstableApis": [
-          "@effect/platform-node/NodeServices",
+          "@effect/platform-bun/BunServices",
           "@effect/vitest",
           "effect/Arbitrary",
           "effect/FileSystem",
@@ -44,10 +44,5 @@
     "moduleResolution": "Bundler",
     "target": "ESNext"
   },
-  "include": [
-    "alchemy.run.ts",
-    "alchemy.preview.ts",
-    "src/**/*.ts",
-    "test/**/*.ts"
-  ]
+  "include": ["alchemy.run.ts", "src/**/*.ts", "test/**/*.ts"]
 }

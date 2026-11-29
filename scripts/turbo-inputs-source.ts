@@ -853,7 +853,7 @@ export const inspectSource = (
     if (existsSync(resolved) && resolved.includes("node_modules")) {
       const real = realpathSync(resolved);
 
-      if (!real.includes(`${path.sep}node_modules${path.sep}.pnpm`)) {
+      if (!real.includes(`${path.sep}node_modules${path.sep}`)) {
         reads.add(real);
       }
     } else if (existsSync(resolved) && statSync(resolved).isDirectory()) {

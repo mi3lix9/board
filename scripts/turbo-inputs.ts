@@ -94,9 +94,7 @@ const compilerTask = (task: Task) =>
   task.command
     .split(/&&|;/u)
     .some((command) =>
-      /^(?:pnpm(?:\s+exec)?\s+)?(?:tsc|tsrs|effect-tsrs)(?:\s|$)/u.test(
-        command.trim()
-      )
+      /^(?:bunx\s+)?(?:tsc|tsrs|effect-tsrs)(?:\s|$)/u.test(command.trim())
     );
 
 const configFile = (root: string, task: Task) =>
@@ -1275,9 +1273,8 @@ if (
   const root = process.cwd();
 
   const json = execFileSync(
-    "pnpm",
+    "bunx",
     [
-      "exec",
       "turbo",
       "run",
       "check",
