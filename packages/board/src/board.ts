@@ -58,7 +58,7 @@ import type {
   TaskStateName,
   WebhookFilter,
 } from "./schema.ts";
-import { cloneState, emptyState } from "./state.ts";
+import { cloneState, emptyState, inboundKey } from "./state.ts";
 import type { BoardState, MessageState, TaskState } from "./state.ts";
 import { foldLogInto, transactorFor, parseCursor } from "./transaction.ts";
 import type { Tx } from "./transaction.ts";
@@ -422,6 +422,11 @@ export interface BoardService {
     consumer: string,
     upTo: bigint
   ) => Effect.Effect<void>;
+  readonly inboundReceive: (input: {
+    readonly dedupeId: string;
+    readonly key: string;
+    readonly payload: string;
+  }) => Effect.Effect<boolean>;
   readonly inspect: <A>(read: (state: BoardState) => A) => Effect.Effect<A>;
   readonly tail: (after: bigint) => Stream.Stream<BoardEvent>;
 }
@@ -1441,6 +1446,17 @@ const make = (options: BoardOptions) =>
           : tx.emit("consumer.advanced", { consumer, upTo: upTo.toString() })
       ).pipe(Effect.orDie);
 
+    const inboundReceive = (input: {
+      readonly dedupeId: string;
+      readonly key: string;
+      readonly payload: string;
+    }) =>
+      transact(systemActor, (tx) =>
+        tx.state.inbound.has(inboundKey(input.key, input.dedupeId))
+          ? Effect.succeed(false)
+          : tx.emit("inbound.received", input).pipe(Effect.as(true))
+      ).pipe(Effect.orDie);
+
     const inspect = <A>(read: (state: BoardState) => A) =>
       transact(systemActor, (tx) => Effect.sync(() => read(tx.state))).pipe(
         Effect.orDie
@@ -2314,6 +2330,7 @@ const make = (options: BoardOptions) =>
       wait,
       canRead,
       consumerAdvance,
+      inboundReceive,
       inspect,
       webhookCreate,
       webhookDelete,

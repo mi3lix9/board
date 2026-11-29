@@ -121,6 +121,44 @@ describe("webhook registrations", () => {
   );
 });
 
+describe("stored inbound events", () => {
+  it.effect.prop(
+    "each (key, dedupeId) is stored once, in order, and never reaches a feed",
+    {
+      arrivals: Schema.Array(
+        Schema.Struct({
+          dedupeId: Schema.Literals(["a", "b", "c"]),
+          key: Schema.Literals(["slack", "telegram"]),
+        })
+      ),
+    },
+    ({ arrivals }) =>
+      Effect.gen(function* run() {
+        const board = yield* Board;
+        const seen = new Set<string>();
+
+        for (const arrival of arrivals) {
+          const fresh = yield* board.inboundReceive({
+            ...arrival,
+            payload: "{}",
+          });
+
+          expect(fresh).toBe(!seen.has(`${arrival.key}/${arrival.dedupeId}`));
+          seen.add(`${arrival.key}/${arrival.dedupeId}`);
+        }
+
+        const stored = yield* board.inspect((state) => state.inbound.size);
+        const page = yield* board.events(ada, { all: true, limit: 500 });
+
+        expect(stored).toBe(seen.size);
+        expect(
+          page.events.some((event) => event.type === "inbound.received")
+        ).toBe(false);
+      }).pipe(withBoard()),
+    { arbitrary: { runs: 30 } }
+  );
+});
+
 describe("consumer cursors and the external index", () => {
   it.effect.prop(
     "a cursor only moves forward, whatever order advances arrive in",

@@ -1,8 +1,16 @@
 import { MAX_TEXT, externalKey, linkKey } from "@mighty-board/board";
-import type { Actor, BoardService, BoardState } from "@mighty-board/board";
+import type {
+  Actor,
+  BoardEvent,
+  BoardService,
+  BoardState,
+} from "@mighty-board/board";
 import { formatExternalRef } from "@mighty-board/sync/external-ref";
-import type { InboundEvent } from "@mighty-board/sync/inbound-event";
-import { Effect } from "effect";
+import { InboundEvent } from "@mighty-board/sync/inbound-event";
+import { Effect, Schema, Stream } from "effect";
+import type { Semaphore } from "effect";
+
+import { progressFrom } from "./progress.ts";
 
 export type InboundOutcome =
   | "deleted"
@@ -20,7 +28,8 @@ const clip = (text: string, limit: number) =>
   text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
 
 export const platformActor = (event: InboundEvent): Actor => ({
-  principal: `${event.key}:user:${event.author.id}`,
+  principal: event.key,
+  profile: `${event.key}:${event.author.id}`,
 });
 
 const messageRef = (key: string, channel: string, message: string) =>
@@ -181,3 +190,84 @@ export const applyInbound = Effect.fn("sync.applyInbound")(function* apply(
 
   return "reacted" satisfies InboundOutcome;
 });
+
+const InboundCodec = Schema.fromJsonString(Schema.toCodecJson(InboundEvent));
+
+export const encodeInbound = Schema.encodeEffect(InboundCodec);
+
+const decodeInbound = Schema.decodeEffect(InboundCodec);
+
+export const inboundConsumer = (key: string) => `sync:inbound:${key}`;
+
+export interface InboundWorkerOptions {
+  readonly board: BoardService;
+  readonly key: string;
+  readonly lock: Semaphore.Semaphore;
+}
+
+export const startInboundSync = (options: InboundWorkerOptions) =>
+  Effect.gen(function* startInbound() {
+    const { board, key, lock } = options;
+    const consumer = inboundConsumer(key);
+
+    const start = yield* board.inspect(
+      (state) => state.cursors.get(consumer) ?? 0n
+    );
+
+    const progress = yield* progressFrom(start);
+
+    const process = (event: InboundEvent) =>
+      lock.withPermits(1)(
+        applyInbound(board, event).pipe(
+          Effect.retry({ times: 2 }),
+          Effect.matchEffect({
+            onFailure: (failure) =>
+              Effect.logWarning(
+                `inbound ${event.key} ${event.kind} ${event.dedupeId} was dropped: ${failure.message}`
+              ),
+            onSuccess: (outcome) =>
+              Effect.logDebug(
+                `inbound ${event.key} ${event.kind} ${event.dedupeId}: ${outcome}`
+              ),
+          })
+        )
+      );
+
+    const handle = Effect.fn("sync.inbound.handle")(function* handle(
+      event: BoardEvent
+    ) {
+      if (event.type !== "inbound.received" || event.key !== key) {
+        return;
+      }
+
+      yield* decodeInbound(event.payload).pipe(
+        Effect.matchEffect({
+          onFailure: (failure) =>
+            Effect.logError(
+              `inbound ${key} ${event.dedupeId} is stored but unreadable: ${failure.message}. Fix: inspect the \`inbound.received\` event at seq ${event.seq.toString()}.`
+            ),
+          onSuccess: process,
+        })
+      );
+
+      yield* board.consumerAdvance(consumer, event.seq);
+    });
+
+    yield* board.tail(start).pipe(
+      Stream.runForEach((event) =>
+        handle(event).pipe(
+          Effect.catchCause((cause) =>
+            Effect.logError("inbound sync failed for an event", cause)
+          ),
+          Effect.andThen(progress.advance(event.seq))
+        )
+      ),
+      Effect.forkScoped
+    );
+
+    const caughtUp = board
+      .inspect((state) => state.head)
+      .pipe(Effect.flatMap(progress.reached));
+
+    return { caughtUp };
+  });

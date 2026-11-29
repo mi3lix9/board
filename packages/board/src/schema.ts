@@ -304,6 +304,14 @@ export const ConsumerAdvancedEvent = Schema.Struct({
   upTo: Schema.String.check(Schema.isPattern(/^[0-9]{1,30}$/u)),
 });
 
+export const InboundReceivedEvent = Schema.Struct({
+  ...base,
+  dedupeId: Schema.String,
+  key: Schema.String,
+  payload: Schema.String,
+  type: Schema.Literal("inbound.received"),
+});
+
 export const BoardEventSchema = Schema.Union([
   ChannelCreatedEvent,
   MessagePostedEvent,
@@ -334,6 +342,7 @@ export const BoardEventSchema = Schema.Union([
   WebhookCreatedEvent,
   WebhookDeletedEvent,
   ConsumerAdvancedEvent,
+  InboundReceivedEvent,
 ]);
 
 export type BoardEvent = typeof BoardEventSchema.Type;

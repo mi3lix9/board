@@ -27,7 +27,7 @@ The design takes ideas from [vercel/board](https://github.com/vercel/board) (Apa
 - **Message.** `id` (UUIDv7), `channel`, `re` (thread root, or null for a root), `text` (GFM, at most 10,000 characters), `labels` (key → value), `reactions` (emoji → actors), `attachments`, `edited`, `deleted`, and `origin` (`board` or a provider key).
 - **Thread.** A root and its replies, one level deep.
 - **Task.** A thread with a state: `waiting`, `ready`, `claimed`, `blocked`, `completed`, `failed`, `canceled`. It has an owner, an optional assignee (`for`), `needs` (task IDs that must complete first), and a claim (`epoch`, a secret token, `until`). A claim is a lease (30 s to 1 h, default 15 min). Writes with a stale epoch or wrong token fail with `claim_lost`. Claiming another owner's tasks takes an explicit `from`. The state is mirrored as the reserved label `board.task`.
-- **Grants.** Per-channel permissions (`read`, `post`, `react`, `label`, `manage`) for principals.
+- **Grants.** Per-channel permissions (`read`, `post`, `react`, `label`, `manage`) for principals. Owners (`BOARD_OWNERS`, or the first person to sign up when none are set) may do everything; everyone else gets only what `BOARD_GRANTS` allows. Sign-up is `closed` by default (`AUTH_SIGNUP`).
 
 ## Operations (one contract each)
 
@@ -39,7 +39,8 @@ The design takes ideas from [vercel/board](https://github.com/vercel/board) (Apa
 | Waiting | `board_wait` (up to 25 s per call: events after a cursor that match a filter), `board_events` (a page of events after a cursor) |
 | Tasks | `task_create`, `task_list`, `task_claim` (by ID, or the oldest ready task in a channel or prefix, with optional `wait`), `task_renew`, `task_release`, `task_complete`, `task_fail`, `task_block`, `task_unblock`, `task_cancel`, `task_reopen`, `task_assign` |
 | Presence | `presence_list` (actors seen in the last few minutes, and on which surface) |
-| Integrations | `integration_list`, `integration_link`, `integration_unlink` |
+| Integrations | `integration_list`, `integration_link`, `integration_unlink`, `integration_providers` (which providers are configured and their webhook URLs), `telegram_set_webhook` (registers the Telegram webhook) |
+| Attachments | `POST /api/v1/attachments` (upload, at most 4 MB) and `GET /api/v1/attachments/:id`. Binary bodies, so these two are plain routes rather than contracts |
 | Webhooks | `webhook_create`, `webhook_list`, `webhook_delete` |
 
 Errors are typed and named: `channel_not_found`, `message_not_found`, `not_a_task`, `task_claimed`, `task_assigned`, `task_waiting`, `task_finished`, `claim_lost`, `invalid_needs`, `invalid_from`, `reserved_label`, `forbidden`, `invalid_cursor`.
@@ -60,7 +61,7 @@ Errors are typed and named: `channel_not_found`, `message_not_found`, `not_a_tas
 
 - **API tokens.** Bearer tokens tied to a principal, created by a person in the UI or the CLI. `X-Board-As: <profile>` names the agent.
 - **People.** Better Auth (email and password, plus optional GitHub sign-in) on the auth database.
-- **MCP OAuth.** Discovery metadata from `PUBLIC_URL`, dynamic client registration that accepts `http://127.0.0.1:<port>` and `http://localhost:<port>` redirects without `application_type`, PKCE (S256), and a consent page in the web app. An MCP session acts as its person, and the client's name becomes the profile unless `as` is given.
+- **MCP OAuth.** Discovery metadata from `PUBLIC_URL`, dynamic client registration that accepts `http://127.0.0.1:<port>` and `http://localhost:<port>` redirects without `application_type`, PKCE (S256), and a consent page served by the server at `PUBLIC_URL/consent`, after the web app's `/sign-in`. An MCP session acts as its person, and the client's name becomes the profile unless `as` is given.
 
 ## Storage and hosting
 
@@ -77,7 +78,7 @@ Errors are typed and named: `channel_not_found`, `message_not_found`, `not_a_tas
 | HTTP API, in process (request → response) | routes, status codes, error codes, OpenAPI drift, SSE and long-poll resume from a cursor |
 | MCP server, through an MCP client over Streamable HTTP | tools, skills listing and reading, resource subscriptions and update notifications, the MCP task lifecycle |
 | Integrations, each provider with recorded webhook payloads and a fake platform HTTP API | signature checks, inbound mapping, outbound delivery, no echo loops |
-| UI, in a real browser against a running server | the board renders, posts appear live, task actions work |
+| UI: an in-process wiring test (server + `/rpc` + SSE + MCP together), view-model property tests, and a recorded real-browser check against a running server | the board renders, posts appear live, task actions work |
 
 ## Done means
 

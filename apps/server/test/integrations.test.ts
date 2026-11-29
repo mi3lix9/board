@@ -2,6 +2,7 @@
 import { createHmac } from "node:crypto";
 
 import { describe, expect, it } from "@effect/vitest";
+import { Board } from "@mighty-board/board";
 import { makeGitHub } from "@mighty-board/sync/github";
 import { makeLinear } from "@mighty-board/sync/linear";
 import { makeSlack } from "@mighty-board/sync/slack";
@@ -102,7 +103,10 @@ const platformReply = (request: Recorded) => {
 const platform = fakePlatform(platformReply);
 
 const Message = Schema.Struct({
-  by: Schema.Struct({ principal: Schema.String }),
+  by: Schema.Struct({
+    principal: Schema.String,
+    profile: Schema.optional(Schema.String),
+  }),
   deleted: Schema.Boolean,
   id: Schema.String,
   labels: Schema.Record(Schema.String, Schema.String),
@@ -468,9 +472,10 @@ describe("integrations, in process against the composed server", () => {
 
             expect(posted).toHaveLength(1);
             expect(posted[0]?.origin).toBe(scenario.key);
-            expect(
-              posted[0]?.by.principal.startsWith(`${scenario.key}:user:`)
-            ).toBe(true);
+            expect(posted[0]?.by.principal).toBe(scenario.key);
+            expect(posted[0]?.by.profile?.startsWith(`${scenario.key}:`)).toBe(
+              true
+            );
             expect(posted[0]?.labels["sync.source"]).toBe(scenario.key);
 
             yield* deliver(scenario.key, root);
@@ -567,6 +572,49 @@ describe("integrations, in process against the composed server", () => {
           })
       );
     }
+
+    test.effect(
+      "an acknowledged webhook is already stored in the board log",
+      () =>
+        Effect.gen(function* acknowledged() {
+          const app = yield* TestApp;
+          const board = yield* Board;
+          const random = yield* SecureRandom.SecureRandom;
+          const n = yield* random.intBetween(10, 900_000);
+          const { token } = yield* newPerson("durable-person");
+          const channel = yield* uniqueChannel("durable");
+          const ext = slack.external(n);
+
+          yield* call(
+            "integration_link",
+            { channel, external: ext, provider: "slack" },
+            { token }
+          );
+
+          const signed = yield* slack.root(ext, n);
+          const before = yield* board.inspect((state) => state.inbound.size);
+
+          const response = yield* app.handle(
+            new Request(`${PUBLIC_URL}/api/v1/integrations/slack/webhook`, {
+              body: signed.rawBody,
+              headers: {
+                "content-type": "application/json",
+                ...signed.headers,
+              },
+              method: "POST",
+            })
+          );
+
+          expect(response.status).toBe(200);
+          expect(yield* board.inspect((state) => state.inbound.size)).toBe(
+            before + 1
+          );
+
+          yield* (yield* Sync).settled;
+
+          expect(yield* messagesOf(token, channel)).toHaveLength(1);
+        })
+    );
 
     test.effect("slack answers the url_verification challenge", () =>
       Effect.gen(function* challenge() {

@@ -26,7 +26,7 @@ export interface OutboundOptions {
   readonly backoff: Duration.Input;
   readonly board: BoardService;
   readonly http: HttpClient.HttpClient;
-  readonly lock: Semaphore.Semaphore;
+  readonly locks: ReadonlyMap<string, Semaphore.Semaphore>;
   readonly providers: ReadonlyMap<string, Provider>;
   readonly retries: number;
 }
@@ -193,30 +193,48 @@ export const startOutboundSync = (options: OutboundOptions) =>
         text: edited ? `Edited:\n\n${snapshot.text}` : snapshot.text,
       });
 
-      const sent = yield* provider.deliver(outbound).pipe(
+      const lock = options.locks.get(target.key);
+
+      if (lock === undefined) {
+        return;
+      }
+
+      const attempt = provider.deliver(outbound).pipe(
         Effect.provideService(HttpClient.HttpClient, http),
+        Effect.tap((sent) =>
+          sent.message === undefined
+            ? Effect.void
+            : board
+                .recordSynced(snapshot.author, {
+                  external: formatExternalRef({
+                    channel: sent.channel,
+                    key: target.key,
+                    message: sent.message,
+                  }),
+                  message: snapshot.id,
+                  provider: target.key,
+                })
+                .pipe(
+                  Effect.catchCause((cause) =>
+                    Effect.logError(
+                      `outbound message ${snapshot.id} reached ${target.key} but was not indexed, so its echo may repeat`,
+                      cause
+                    )
+                  )
+                )
+        ),
+        lock.withPermits(1)
+      );
+
+      yield* attempt.pipe(
         Effect.retry(retryPolicy(options.backoff, options.retries)),
         Effect.tapError((failure) =>
           Effect.logError(
             `outbound delivery to ${target.key} gave up: ${failure.message}`
           )
         ),
-        Effect.option
+        Effect.ignore
       );
-
-      if (Option.isNone(sent) || sent.value.message === undefined) {
-        return;
-      }
-
-      yield* board.recordSynced(snapshot.author, {
-        external: formatExternalRef({
-          channel: sent.value.channel,
-          key: target.key,
-          message: sent.value.message,
-        }),
-        message: snapshot.id,
-        provider: target.key,
-      });
     });
 
     const plan = Effect.fn("sync.outbound.plan")(function* plan(
@@ -291,9 +309,8 @@ export const startOutboundSync = (options: OutboundOptions) =>
 
       yield* Effect.forEach(
         targets,
-        (target) =>
-          options.lock.withPermits(1)(deliverTo(snapshot, target, edited)),
-        { discard: true }
+        (target) => deliverTo(snapshot, target, edited),
+        { concurrency: "unbounded", discard: true }
       );
 
       yield* board.consumerAdvance(OUTBOUND_CONSUMER, event.seq);
