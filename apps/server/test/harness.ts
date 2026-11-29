@@ -1,7 +1,13 @@
 import { BunHttpServer, BunServices } from "@effect/platform-bun";
-import { Auth, AuthConfig, authLiveWith } from "@mighty-board/auth";
+import {
+  Auth,
+  AuthConfig,
+  authLiveWith,
+  sqliteTarget,
+} from "@mighty-board/auth";
 import type { SignupPolicy } from "@mighty-board/auth";
-import { Board, BoardLog } from "@mighty-board/board";
+import { Board } from "@mighty-board/board";
+import type { BoardLog } from "@mighty-board/board";
 import { Context, Effect, Layer, Option, Schema, Stream } from "effect";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import { HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
@@ -11,6 +17,7 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import { AccessControl } from "../src/access.ts";
 import type { AccessOptions } from "../src/access.ts";
 import { composeApp } from "../src/app.ts";
+import { boardLogLayer } from "../src/board-log.ts";
 import { cryptoLayer } from "../src/crypto.ts";
 import { createPerson } from "../src/dev.ts";
 import { noIntegrations } from "../src/integrations/settings.ts";
@@ -18,6 +25,13 @@ import type { IntegrationSettings } from "../src/integrations/settings.ts";
 import { Sync } from "../src/integrations/sync.ts";
 
 export const PUBLIC_URL = "http://board.test";
+
+export const sqlLog = (filename = ":memory:") =>
+  boardLogLayer({
+    boardId: "test",
+    database: sqliteTarget(filename),
+    kind: "sql",
+  }).pipe(Layer.orDie);
 
 const silentPlatform = Layer.succeed(
   HttpClient.HttpClient,
@@ -30,13 +44,20 @@ const silentPlatform = Layer.succeed(
 
 const SECRET = "test-secret-0123456789-abcdefghijklmnopqrstuvwxyz";
 
-export const infrastructureWith = <E, R>(log: Layer.Layer<BoardLog, E, R>) =>
+export const infrastructureWith = <E, R>(
+  log: Layer.Layer<BoardLog, E, R>,
+  filename = ":memory:"
+) =>
   Sync.layer(noIntegrations(PUBLIC_URL)).pipe(
     Layer.provide(silentPlatform),
     Layer.provideMerge(Board.layer().pipe(Layer.provide(log))),
     Layer.provideMerge(
       authLiveWith(
-        AuthConfig.settings({ publicUrl: PUBLIC_URL, secret: SECRET })
+        AuthConfig.settings({
+          database: sqliteTarget(filename),
+          publicUrl: PUBLIC_URL,
+          secret: SECRET,
+        })
       )
     ),
     Layer.provideMerge(cryptoLayer),
@@ -44,7 +65,7 @@ export const infrastructureWith = <E, R>(log: Layer.Layer<BoardLog, E, R>) =>
   );
 
 const infrastructure = Board.layer().pipe(
-  Layer.provide(BoardLog.memory),
+  Layer.provide(sqlLog()),
   Layer.provideMerge(
     authLiveWith(AuthConfig.settings({ publicUrl: PUBLIC_URL, secret: SECRET }))
   ),
@@ -63,7 +84,7 @@ const restrictedInfrastructure = (options: RestrictedOptions) =>
       const access = yield* AccessControl;
 
       return Board.layer({ policy: access.policy }).pipe(
-        Layer.provide(BoardLog.memory)
+        Layer.provide(sqlLog())
       );
     })
   ).pipe(

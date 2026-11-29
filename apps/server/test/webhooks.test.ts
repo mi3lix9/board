@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Board, BoardLog } from "@mighty-board/board";
+import { Board } from "@mighty-board/board";
 import type { Actor } from "@mighty-board/board";
 import { verifyWebhook } from "@mighty-board/client";
 import { makeSlack } from "@mighty-board/sync/slack";
@@ -19,6 +19,7 @@ import {
   bodyOf,
   call,
   newPerson,
+  sqlLog,
   uniqueChannel,
 } from "./harness.ts";
 import { fakePlatform } from "./platform.ts";
@@ -262,7 +263,7 @@ describe("outbound app webhooks", () => {
 const ada: Actor = { principal: "ada" };
 
 const restartLayer = Board.layer().pipe(
-  Layer.provide(BoardLog.memory),
+  Layer.provide(sqlLog()),
   Layer.provideMerge(cryptoLayer)
 );
 

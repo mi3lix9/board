@@ -28,6 +28,7 @@ const infrastructure = Layer.unwrap(
     const auth = config.dev
       ? authLiveWith(
           AuthConfig.settings({
+            database: config.database,
             publicUrl: config.publicUrl,
             secret: DEV_SECRET,
             signup: yield* signupConfig("open"),
@@ -48,6 +49,7 @@ const infrastructure = Layer.unwrap(
               Layer.provide(
                 boardLogLayer({
                   boardId: config.boardId,
+                  database: config.database,
                   kind: config.boardLog,
                 })
               )

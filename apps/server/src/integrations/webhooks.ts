@@ -271,12 +271,18 @@ export const startWebhookDelivery = (options: WebhookWorkerOptions) =>
         : Effect.void;
     };
 
-    yield* board
-      .tail(origin.head)
-      .pipe(Stream.runForEach(supervise), Effect.forkIn(scope));
+    const supervision = yield* progressFrom(origin.head);
+
+    yield* board.tail(origin.head).pipe(
+      Stream.runForEach((event) =>
+        supervise(event).pipe(Effect.andThen(supervision.advance(event.seq)))
+      ),
+      Effect.forkIn(scope)
+    );
 
     const caughtUp = Effect.gen(function* settleWebhooks() {
       const head = yield* board.inspect((state) => state.head);
+      yield* supervision.reached(head);
       const active = yield* Ref.get(workers);
 
       yield* Effect.forEach(

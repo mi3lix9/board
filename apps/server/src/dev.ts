@@ -48,21 +48,57 @@ export const createPerson = (
     return { personId: body.user.id, token: created.token };
   });
 
+const signInDemo = (publicUrl: string) =>
+  Effect.gen(function* signInExistingDemo() {
+    const routes = yield* AuthRoutes;
+
+    const response = yield* routes.handle(
+      new Request(`${publicUrl}/api/auth/sign-in/email`, {
+        body: JSON.stringify({ email: DEV_EMAIL, password: DEV_PASSWORD }),
+        headers: { "content-type": "application/json", origin: publicUrl },
+        method: "POST",
+      })
+    );
+
+    if (Option.isNone(response) || !response.value.ok) {
+      return Option.none<string>();
+    }
+
+    const body = yield* Effect.promise(() => response.value.json()).pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(SignUpBody)),
+      Effect.orDie
+    );
+
+    return Option.some(body.user.id);
+  });
+
 export const seedDemo = (publicUrl: string) =>
-  createPerson(publicUrl, {
-    email: DEV_EMAIL,
-    name: "Demo",
-    password: DEV_PASSWORD,
-  }).pipe(
-    Effect.tap((created) =>
-      seedBoard({ principal: `user:${created.personId}` })
-    ),
-    Effect.map((created) => ({
-      email: DEV_EMAIL,
-      password: DEV_PASSWORD,
-      ...created,
-    }))
-  );
+  Effect.gen(function* seedDemoPerson() {
+    const tokens = yield* ApiTokens;
+    const board = yield* Board;
+    const existing = yield* signInDemo(publicUrl);
+
+    const created = yield* Option.match(existing, {
+      onNone: () =>
+        createPerson(publicUrl, {
+          email: DEV_EMAIL,
+          name: "Demo",
+          password: DEV_PASSWORD,
+        }),
+      onSome: (personId) =>
+        tokens
+          .create(personId, "Demo")
+          .pipe(Effect.map((token) => ({ personId, token: token.token }))),
+    });
+
+    const empty = yield* board.inspect((state) => state.channels.size === 0);
+
+    if (empty) {
+      yield* seedBoard({ principal: `user:${created.personId}` });
+    }
+
+    return { email: DEV_EMAIL, password: DEV_PASSWORD, ...created };
+  });
 
 export const seedBoard = (person: Actor) =>
   Effect.gen(function* seedDevBoard() {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Board, BoardLog, displayActor, inboundKey } from "@mighty-board/board";
+import { Board, displayActor, inboundKey } from "@mighty-board/board";
 import type { Actor } from "@mighty-board/board";
 import { Author } from "@mighty-board/sync/author";
 import { InboundEvent } from "@mighty-board/sync/inbound-event";
@@ -26,11 +26,12 @@ import {
 } from "../src/integrations/inbound.ts";
 import { startOutboundSync } from "../src/integrations/outbound.ts";
 import { startWebhookDelivery } from "../src/integrations/webhooks.ts";
+import { sqlLog } from "./harness.ts";
 
 const ada: Actor = { principal: "ada" };
 
 const layer = Board.layer().pipe(
-  Layer.provide(BoardLog.memory),
+  Layer.provide(sqlLog()),
   Layer.provideMerge(cryptoLayer)
 );
 

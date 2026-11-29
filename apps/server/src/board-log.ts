@@ -1,30 +1,19 @@
-import { BoardLog } from "@mighty-board/board";
-import { domain, domainInMemory } from "@mighty-board/board-log-domain";
-import { Effect, Layer, Schema } from "effect";
+import type { DatabaseTarget } from "@mighty-board/auth";
+import { domain } from "@mighty-board/board-log-domain";
+import { boardLogSql } from "@mighty-board/board-log-sql";
+import { Effect, Layer } from "effect";
 
-export const BOARD_LOG_KINDS = [
-  "memory",
-  "domain",
-  "rivet",
-  "cloudflare",
-] as const;
+import { sqlClientLayer } from "./database.ts";
+
+export const BOARD_LOG_KINDS = ["sql", "rivet"] as const;
 
 export type BoardLogKind = (typeof BOARD_LOG_KINDS)[number];
 
-export class BoardLogUnavailable extends Schema.TaggedError<
-  BoardLogUnavailable,
-  { readonly brand: unique symbol }
->()("BoardLogUnavailable", { message: Schema.String }) {}
-
 export interface BoardLogSettings {
   readonly boardId: string;
+  readonly database: DatabaseTarget;
   readonly kind: BoardLogKind;
 }
-
-const domainOn = (
-  boardId: string,
-  host: Layer.Layer<Layer.Success<ReturnType<typeof domainInMemory>>>
-) => Layer.provide(domain({ boardId }), host);
 
 const rivetHost = (boardId: string) =>
   Layer.unwrap(
@@ -41,32 +30,20 @@ const rivetHost = (boardId: string) =>
     )
   );
 
-const cloudflareRefusal = Layer.effect(
-  BoardLog,
-  Effect.fail(
-    new BoardLogUnavailable({
-      message:
-        "BOARD_LOG=cloudflare needs Durable Object bindings that only a Cloudflare Worker has, and the board gateway does not run on Workers yet. The Bun server cannot reach them. Fix: set `BOARD_LOG` to `rivet`, `domain` or `memory`, or read `docs/deploy.md` for the Cloudflare gap.",
-    })
-  )
-);
-
-export const boardLogLayer = ({ boardId, kind }: BoardLogSettings) => {
+export const boardLogLayer = ({
+  boardId,
+  database,
+  kind,
+}: BoardLogSettings) => {
   switch (kind) {
-    case "memory": {
-      return BoardLog.memory;
-    }
-
-    case "domain": {
-      return domainOn(boardId, domainInMemory());
+    case "sql": {
+      return boardLogSql({ boardId }).pipe(
+        Layer.provide(sqlClientLayer(database))
+      );
     }
 
     case "rivet": {
       return rivetHost(boardId);
-    }
-
-    case "cloudflare": {
-      return cloudflareRefusal;
     }
 
     default: {
