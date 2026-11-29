@@ -39,6 +39,10 @@ Integrations stay off until configured. Set the provider's secrets and its chann
 - Telegram: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_KEY`, `TELEGRAM_CHANNEL_MAP`.
 - GitHub sign-in: `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`.
 
+What integrations may do: each configured provider key (`slack`, `telegram`, ...) acts as its own principal and gets exactly `read`, `post`, `react` and `label` on the channels it is linked to, from `<PROVIDER>_CHANNEL_MAP` and `integration_link`, updated live as links change. It gets nothing on other channels and never `manage`, so it cannot link, unlink, register webhooks or touch channels it is not linked to; it edits or deletes only the messages it posted. Configured map links are created by the `system` actor, which holds `manage` only on the mapped channels. An inbound event for an unlinked channel is logged and not posted. An event refused for permission is logged at error level with the fix, and its cursor is held, so after you link the channel or grant access, restart the server to apply it again.
+
+MCP sessions: `MCP_SESSION_IDLE_SECONDS` closes sessions that have no request, no open event stream and no running task for that long; `MCP_MAX_SESSIONS` caps all sessions (503) and `MCP_MAX_SESSIONS_PER_PRINCIPAL` (default 20) caps one identity (429).
+
 The image carries the web app: `/` and `/sign-in` serve it. `.env.schema` documents every variable.
 
 ## Docker Swarm + Rivet

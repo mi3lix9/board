@@ -19,7 +19,10 @@ const isEmail = (value: string) => value.includes("@");
 
 export class AccessControl extends Context.Service<
   AccessControl,
-  { readonly policy: Policy }
+  {
+    readonly policy: Policy;
+    readonly setIntegrationGrants: (grants: readonly Grant[]) => void;
+  }
 >()("@mighty-board/server/AccessControl") {
   static readonly layerWith = (options: AccessOptions) =>
     Layer.effect(
@@ -89,7 +92,19 @@ export class AccessControl extends Context.Service<
 
         yield* people.onCreated(refresh);
 
-        return AccessControl.of({ policy: livePolicy(() => holder.current) });
+        const noGrants: readonly Grant[] = [];
+
+        const integration = { current: noGrants };
+
+        return AccessControl.of({
+          policy: livePolicy(() => ({
+            grants: [...holder.current.grants, ...integration.current],
+            owners: holder.current.owners,
+          })),
+          setIntegrationGrants: (grants) => {
+            integration.current = grants;
+          },
+        });
       })
     );
 

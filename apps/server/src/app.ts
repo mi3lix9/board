@@ -51,6 +51,9 @@ const OPENAPI_PATH = `${API_PREFIX}/openapi.json`;
 
 const anonymous: Actor = { principal: "anonymous" };
 
+const principalOfCaller = (provided: Context.Context<CurrentActor>) =>
+  Context.get(provided, CurrentActor).principal;
+
 export const actorOf = (principal: Principal): Actor =>
   principal.profile === undefined
     ? { principal: principal.id }
@@ -177,6 +180,7 @@ export const composeApp = (options: AppOptions) =>
     const mcp = yield* toMcpServer(mcpBoardCapabilities, {
       instructions: MCP_INSTRUCTIONS,
       name: MCP_NAME,
+      principalOf: principalOfCaller,
       provide: (request) =>
         resolver.resolve(request.headers).pipe(
           Effect.mapError((failure) => unauthenticated(failure.message)),

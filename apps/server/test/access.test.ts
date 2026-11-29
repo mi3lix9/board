@@ -1,16 +1,18 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Auth, signupPolicyOf } from "@mighty-board/auth";
+import { signupPolicyOf } from "@mighty-board/auth";
 import { Effect, Exit, Schema } from "effect";
 
 import { createPerson } from "../src/dev.ts";
 import {
   PUBLIC_URL,
   TestApp,
+  authContext,
   bodyOf,
   call,
   newPerson,
   signUpStatus,
   uniqueChannel,
+  verifyEmail,
 } from "./harness.ts";
 
 const Failure = Schema.Struct({
@@ -54,30 +56,6 @@ const registerPerson = (email: string) =>
     );
 
     return response.status;
-  });
-
-const authContext = Effect.gen(function* readAuthContext() {
-  const { instance } = yield* Auth;
-
-  return yield* Effect.promise(() => instance.$context);
-});
-
-const verifyEmail = (email: string) =>
-  Effect.gen(function* markVerified() {
-    const context = yield* authContext;
-
-    const found = yield* Effect.promise(() =>
-      context.internalAdapter.findUserByEmail(email)
-    );
-
-    const person =
-      found ?? (yield* Effect.die(`no person registered as ${email}`));
-
-    yield* Effect.promise(() =>
-      context.internalAdapter.updateUser(person.user.id, {
-        emailVerified: true,
-      })
-    );
   });
 
 const createVerified = (email: string) =>

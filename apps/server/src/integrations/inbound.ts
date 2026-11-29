@@ -7,7 +7,7 @@ import type {
 } from "@mighty-board/board";
 import { formatExternalRef } from "@mighty-board/sync/external-ref";
 import { InboundEvent } from "@mighty-board/sync/inbound-event";
-import { Effect, Schema, Stream } from "effect";
+import { Effect, Predicate, Ref, Schema, Stream } from "effect";
 import type { Semaphore } from "effect";
 
 import { progressFrom } from "./progress.ts";
@@ -216,19 +216,32 @@ export const startInboundSync = (options: InboundWorkerOptions) =>
 
     const progress = yield* progressFrom(start);
 
+    const held = yield* Ref.make(false);
+
     const process = (event: InboundEvent) =>
       lock.withPermits(1)(
         applyInbound(board, event).pipe(
-          Effect.retry({ times: 2 }),
+          Effect.retry({
+            times: 2,
+            while: (failure) => !Predicate.isTagged(failure, "forbidden"),
+          }),
           Effect.matchEffect({
             onFailure: (failure) =>
-              Effect.logWarning(
-                `inbound ${event.key} ${event.kind} ${event.dedupeId} was dropped: ${failure.message}`
-              ),
+              Predicate.isTagged(failure, "forbidden")
+                ? Effect.logError(
+                    `inbound ${event.key} ${event.kind} ${event.dedupeId} was refused: ${failure.message} Fix: link the channel with \`integration_link\` or set \`${event.key.toUpperCase()}_CHANNEL_MAP\`, or add a grant for \`${event.key}\` in \`BOARD_GRANTS\`, then restart so the event is applied again.`
+                  ).pipe(Effect.andThen(Ref.set(held, true)))
+                : Effect.logWarning(
+                    `inbound ${event.key} ${event.kind} ${event.dedupeId} was dropped: ${failure.message}`
+                  ),
             onSuccess: (outcome) =>
-              Effect.logDebug(
-                `inbound ${event.key} ${event.kind} ${event.dedupeId}: ${outcome}`
-              ),
+              outcome === "unlinked"
+                ? Effect.logWarning(
+                    `inbound ${event.key} ${event.kind} ${event.dedupeId} was not posted: no channel is linked to ${event.channel}. Fix: link it with \`integration_link\` or \`${event.key.toUpperCase()}_CHANNEL_MAP\`.`
+                  )
+                : Effect.logDebug(
+                    `inbound ${event.key} ${event.kind} ${event.dedupeId}: ${outcome}`
+                  ),
           })
         )
       );
@@ -250,7 +263,9 @@ export const startInboundSync = (options: InboundWorkerOptions) =>
         })
       );
 
-      yield* board.consumerAdvance(consumer, event.seq);
+      if (!(yield* Ref.get(held))) {
+        yield* board.consumerAdvance(consumer, event.seq);
+      }
     });
 
     yield* board.tail(start).pipe(

@@ -20,6 +20,8 @@ const DEFAULT_IDLE_SECONDS = 30 * 60;
 
 const DEFAULT_MAX_SESSIONS = 1000;
 
+const DEFAULT_MAX_SESSIONS_PER_PRINCIPAL = 20;
+
 export const mcpSessionSettings = Effect.gen(function* readSessionSettings() {
   const idleSeconds = yield* Config.Int("MCP_SESSION_IDLE_SECONDS").pipe(
     Config.withDefault(DEFAULT_IDLE_SECONDS)
@@ -29,8 +31,16 @@ export const mcpSessionSettings = Effect.gen(function* readSessionSettings() {
     Config.withDefault(DEFAULT_MAX_SESSIONS)
   );
 
+  const perPrincipal = yield* Config.Int("MCP_MAX_SESSIONS_PER_PRINCIPAL").pipe(
+    Config.withDefault(DEFAULT_MAX_SESSIONS_PER_PRINCIPAL)
+  );
+
   return {
     maxSessions: Math.max(1, maxSessions),
+    maxSessionsPerPrincipal: Math.max(1, perPrincipal),
     sessionIdleTimeout: Duration.seconds(Math.max(1, idleSeconds)),
-  } satisfies Pick<McpServerOptions, "maxSessions" | "sessionIdleTimeout">;
+  } satisfies Pick<
+    McpServerOptions,
+    "maxSessions" | "maxSessionsPerPrincipal" | "sessionIdleTimeout"
+  >;
 });
