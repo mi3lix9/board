@@ -1,4 +1,13 @@
-import { Context, Effect, Layer, Option, Schema, Semaphore } from "effect";
+import {
+  Context,
+  Duration,
+  Effect,
+  Layer,
+  Option,
+  Schema,
+  Semaphore,
+} from "effect";
+import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
 import { createRemoteJWKSet, decodeJwt, jwtVerify } from "jose";
 import type { JWTVerifyGetKey } from "jose";
 
@@ -17,13 +26,11 @@ const COMPACT_JWT = /^[\w-]+\.[\w-]+\.[\w-]*$/u;
 
 const CLOCK_TOLERANCE_SECONDS = 60;
 
-const DISCOVERY_TIMEOUT_MS = 5000;
+const DISCOVERY_TIMEOUT = Duration.seconds(5);
 
 const ALGORITHMS = ["RS256", "ES256", "EdDSA"];
 
 const Discovery = Schema.Struct({ jwks_uri: Schema.String });
-
-const decodeDiscovery = Schema.decodeUnknownEffect(Discovery);
 
 const decodeClaims = Schema.decodeUnknownEffect(PlatformClaimsSchema);
 
@@ -60,35 +67,23 @@ export const platformForIssuer = (
       trimIssuer(platform.issuer) === trimIssuer(issuer)
   );
 
-// @effect-diagnostics-next-line asyncFunction:off -- the discovery document is read with the global fetch, like jose does for the key set.
-const fetchDiscovery = async (url: string) => {
-  // @effect-diagnostics-next-line globalFetch:off -- jose's createRemoteJWKSet fetches with the global fetch too; the discovery document must come the same way, and no HttpClient service reaches the auth layers.
-  const response = await fetch(url, {
-    signal: AbortSignal.timeout(DISCOVERY_TIMEOUT_MS),
-  });
-
-  return await response.json();
-};
+const messageOf = (cause: unknown) =>
+  cause instanceof Error ? cause.message : String(cause);
 
 const discoverKeys = (platform: PlatformSettings) =>
-  Effect.tryPromise({
-    catch: (cause) =>
+  HttpClient.get(discoveryUrlOf(platform.issuer)).pipe(
+    Effect.flatMap(HttpClientResponse.schemaBodyJson(Discovery)),
+    Effect.timeout(DISCOVERY_TIMEOUT),
+    Effect.mapError((cause) =>
       refused(
         platform,
-        `its signing keys could not be fetched (${String(cause)})`
-      ),
-    try: () => fetchDiscovery(discoveryUrlOf(platform.issuer)),
-  }).pipe(
-    Effect.flatMap((body) =>
-      decodeDiscovery(body).pipe(
-        Effect.mapError(() =>
-          refused(platform, "its discovery document has no jwks_uri")
-        )
+        `its discovery document gave no jwks_uri (${messageOf(cause)})`
       )
     ),
     Effect.map((discovery): JWTVerifyGetKey =>
       createRemoteJWKSet(new URL(discovery.jwks_uri))
-    )
+    ),
+    Effect.provide(FetchHttpClient.layer)
   );
 
 const makePlatformTokens = Effect.gen(function* makePlatformTokens() {
@@ -121,11 +116,7 @@ const makePlatformTokens = Effect.gen(function* makePlatformTokens() {
     const keys = yield* keysFor(platform);
 
     const verified = yield* Effect.tryPromise({
-      catch: (cause) =>
-        refused(
-          platform,
-          cause instanceof Error ? cause.message : String(cause)
-        ),
+      catch: (cause) => refused(platform, messageOf(cause)),
       try: () =>
         jwtVerify(token, keys, {
           algorithms: ALGORITHMS,
@@ -152,33 +143,28 @@ const makePlatformTokens = Effect.gen(function* makePlatformTokens() {
       })
     );
 
-  // @effect-diagnostics-next-line asyncFunction:off -- profileOf takes a Promise-returning check because Better Auth's callbacks are Promise-based.
-  const emailTaken = async (email: string) =>
-    (await context.internalAdapter.findUserByEmail(email)) !== null;
-
   const createLinkedUser = (
     platform: PlatformSettings,
     claims: PlatformClaims
   ) =>
-    Effect.tryPromise({
-      catch: (cause) =>
-        new Unauthenticated({
-          message: `${platform.name} person ${claims.sub} could not be created: ${cause instanceof Error ? cause.message : String(cause)}. Sign-up for this platform is not open. Fix: set \`signup\` to "open" for ${platform.id} in \`AUTH_PLATFORMS\`, or admit the person through \`AUTH_SIGNUP\`.`,
-        }),
-      // @effect-diagnostics-next-line asyncFunction:off -- Better Auth's internal adapter is Promise-based and the origin flag must wrap exactly its call.
-      try: async () => {
-        const profile = await profileOf(platform.id, claims, emailTaken);
-
-        const created = await withPlatformOrigin(platform.id, () =>
-          context.internalAdapter.createOAuthUser(profile, {
-            accountId: claims.sub,
-            providerId: platform.id,
-          })
-        );
-
-        return created.user.id;
-      },
-    });
+    profileOf(platform.id, claims).pipe(
+      Effect.flatMap((profile) =>
+        Effect.tryPromise({
+          catch: (cause) =>
+            new Unauthenticated({
+              message: `${platform.name} person ${claims.sub} could not be created: ${messageOf(cause)}. Sign-up for this platform is not open. Fix: set \`signup\` to "open" for ${platform.id} in \`AUTH_PLATFORMS\`, or admit the person through \`AUTH_SIGNUP\`.`,
+            }),
+          try: () =>
+            withPlatformOrigin(platform.id, () =>
+              context.internalAdapter.createOAuthUser(profile, {
+                accountId: claims.sub,
+                providerId: platform.id,
+              })
+            ),
+        })
+      ),
+      Effect.map((created) => created.user.id)
+    );
 
   const userIdFor = (platform: PlatformSettings, claims: PlatformClaims) =>
     creating.withPermit(

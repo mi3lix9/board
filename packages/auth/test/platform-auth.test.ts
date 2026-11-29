@@ -1,9 +1,18 @@
 import { expect, it } from "@effect/vitest";
-import { Context, Effect, Layer, Redacted, Schema } from "effect";
+import {
+  Context,
+  DateTime,
+  Effect,
+  Layer,
+  Option,
+  Redacted,
+  Schema,
+} from "effect";
 
 import {
   Auth,
   AuthConfig,
+  People,
   Unauthenticated,
   authLiveWith,
   signupPolicyOf,
@@ -118,12 +127,13 @@ const Started = Schema.Struct({ url: Schema.String });
 const oidcLogin = Effect.fnUntraced(function* oidcLogin(
   provider: string,
   fake: FakePlatformServer,
-  identity: Identity
+  identity: Identity,
+  callbackURL?: string
 ) {
   yield* fake.loginAs(identity);
 
   const started = yield* sendJson("/api/auth/sign-in/social", {
-    callbackURL: "/",
+    callbackURL: callbackURL ?? "/",
     provider,
   });
 
@@ -274,12 +284,16 @@ it.layer(live)("platform sign-in and tokens", (suite) => {
         expect(signIn.origin + signIn.pathname).toBe(`${PUBLIC_URL}/sign-in`);
 
         const next = signIn.searchParams.get("next") ?? "";
+        const absoluteNext = new URL(next, PUBLIC_URL).href;
 
         const login = yield* oidcLogin(
           "jaicome",
           jaicome,
-          identityOf("sub-mcp", "carol", true)
+          identityOf("sub-mcp", "carol", true),
+          absoluteNext
         );
+
+        expect(login.finished.headers.get("location")).toBe(absoluteNext);
 
         const authorized = yield* send(next, {
           headers: { cookie: login.cookie },
@@ -440,7 +454,7 @@ it.layer(live)("platform sign-in and tokens", (suite) => {
   );
 
   suite.effect(
-    "a person created from a token without a verified email gets a placeholder address",
+    "a platform person gets a placeholder, unverified address even when the platform vouches for an email",
     () =>
       Effect.gen(function* placeholder() {
         const { jaicome } = yield* Platforms;
@@ -450,7 +464,7 @@ it.layer(live)("platform sign-in and tokens", (suite) => {
         const principal = yield* principalOfToken(
           yield* jaicome.mint({
             email: "claimed@example.com",
-            email_verified: false,
+            email_verified: true,
             preferred_username: "claimer",
             sub: "Sub/With Odd*Chars",
           })
@@ -465,6 +479,65 @@ it.layer(live)("platform sign-in and tokens", (suite) => {
         expect(user?.email.endsWith("@jaicome.platform.invalid")).toBe(true);
         expect(user?.emailVerified).toBe(false);
         expect(user?.name).toBe("claimer");
+      })
+  );
+
+  suite.effect(
+    "an OIDC sign-in that claims an existing person's verified email is a different person",
+    () =>
+      Effect.gen(function* noTakeover() {
+        const { jaicome } = yield* Platforms;
+        const { instance } = yield* Auth;
+        const context = yield* Effect.promise(() => instance.$context);
+
+        const now = DateTime.toDateUtc(yield* DateTime.now);
+
+        const victim = yield* Effect.promise(() =>
+          context.adapter.create<{ readonly id: string }>({
+            data: {
+              createdAt: now,
+              email: "victim@example.com",
+              emailVerified: true,
+              name: "Victim",
+              updatedAt: now,
+            },
+            model: "user",
+          })
+        );
+
+        const login = yield* oidcLogin("jaicome", jaicome, {
+          email: "victim@example.com",
+          email_verified: true,
+          name: "Mallory",
+          sub: "sub-takeover",
+        });
+
+        const principal = yield* resolveWith({ cookie: login.cookie });
+
+        expect(principal.id).not.toBe(`user:${victim.id}`);
+      })
+  );
+
+  suite.effect(
+    "a platform token that claims an owner's email never makes its person that owner",
+    () =>
+      Effect.gen(function* noOwnerClaim() {
+        const { jaicome, netzero } = yield* Platforms;
+        const people = yield* People;
+        const claim = { email: "boss@example.com", email_verified: true };
+
+        const refused = yield* principalOfToken(
+          yield* netzero.mint({ ...claim, sub: "sub-boss-policy" })
+        ).pipe(Effect.flip);
+
+        yield* principalOfToken(
+          yield* jaicome.mint({ ...claim, sub: "sub-boss-open" })
+        );
+
+        expect(refused).toBeInstanceOf(Unauthenticated);
+        expect(Option.isNone(yield* people.idByEmail("boss@example.com"))).toBe(
+          true
+        );
       })
   );
 

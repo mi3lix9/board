@@ -1,11 +1,23 @@
 import { describe, expect, it } from "@effect/vitest";
 import { signupPolicyOf } from "@mighty-board/auth";
 import type { PlatformSettings } from "@mighty-board/auth";
+import { boardContracts } from "@mighty-board/board/contracts";
+import { toRpcGroup } from "@mighty-board/capability/rpc-group";
 import { Context, Effect, Exit, Layer, Schema } from "effect";
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import { RpcClient, RpcSerialization } from "effect/rpc";
 
 import { startFakeIssuer } from "./fake-issuer.ts";
 import type { FakeIssuer } from "./fake-issuer.ts";
-import { TestApp, bodyOf, call, newPerson, uniqueChannel } from "./harness.ts";
+import {
+  TestApp,
+  bodyOf,
+  call,
+  newPerson,
+  serveApp,
+  uniqueChannel,
+} from "./harness.ts";
+import { connect } from "./mcp-client.ts";
 
 class Issuers extends Context.Service<
   Issuers,
@@ -25,6 +37,32 @@ const Failure = Schema.Struct({
 });
 
 const Message = Schema.Struct({ id: Schema.String, text: Schema.String });
+
+const Me = Schema.Struct({
+  actor: Schema.Struct({ principal: Schema.String }),
+});
+
+const CallResult = Schema.Struct({ structuredContent: Me });
+
+const boardRpc = toRpcGroup(boardContracts).group;
+
+const rpcWithToken = (base: string, token: string) =>
+  RpcClient.make(boardRpc).pipe(
+    Effect.provide(
+      RpcClient.layerProtocolHttp({
+        transformClient: HttpClient.mapRequest((request) =>
+          request.pipe(
+            HttpClientRequest.setUrl(`${base}/rpc`),
+            HttpClientRequest.bearerToken(token)
+          )
+        ),
+        url: "",
+      }).pipe(
+        Layer.provide(RpcSerialization.layerNdjson),
+        Layer.provide(FetchHttpClient.layer)
+      )
+    )
+  );
 
 const codeOf = (response: Response) =>
   bodyOf(Failure, response).pipe(Effect.map((failure) => failure.error.code));
@@ -134,6 +172,42 @@ describe("platform grants", () => {
       );
     });
   }
+
+  it.layer(appWith(compact), { excludeTestServices: true })(
+    "platform tokens on every surface",
+    (test) => {
+      test.effect(
+        "the same platform person is resolved on /api/v1, /rpc and /mcp",
+        () =>
+          Effect.gen(function* everySurface() {
+            const { jaicome } = yield* Issuers;
+            const base = yield* serveApp;
+            const token = yield* jaicome.mint("jaicome-surfaces");
+
+            const overHttp = yield* call("me", {}, { token });
+            const viaHttp = yield* bodyOf(Me, overHttp);
+
+            const rpc = yield* rpcWithToken(base, token);
+            const viaRpc = yield* rpc.me({}).pipe(Effect.orDie);
+
+            const client = yield* connect(token);
+
+            const viaMcp = yield* Effect.promise(() =>
+              client.callTool({ arguments: {}, name: "me" })
+            ).pipe(
+              Effect.flatMap(Schema.decodeUnknownEffect(CallResult)),
+              Effect.orDie
+            );
+
+            const { principal } = viaHttp.actor;
+
+            expect(principal.startsWith("user:")).toBe(true);
+            expect(viaRpc.actor.principal).toBe(principal);
+            expect(viaMcp.structuredContent.actor.principal).toBe(principal);
+          }).pipe(Effect.scoped)
+      );
+    }
+  );
 
   it.effect("BOARD_OWNERS refuses a platform principal", () =>
     Effect.gen(function* refusedOwner() {

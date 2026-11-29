@@ -82,24 +82,7 @@ const makeDatabase = (target: DatabaseTarget) =>
         )
       );
 
-const decodeRawProfile = Schema.decodeUnknownSync(RawProfile);
-
-const neverTaken = () => Promise.resolve(false);
-
-// @effect-diagnostics-next-line asyncFunction:off -- Better Auth's mapProfileToUser is a Promise-returning callback.
-const mapPlatformProfile = async (
-  platformId: string,
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- Better Auth hands over the raw provider profile; it is decoded with `RawProfile` on the first line.
-  profile: unknown
-) => {
-  const { email, emailVerified, name } = await profileOf(
-    platformId,
-    claimsOfRawProfile(decodeRawProfile(profile)),
-    neverTaken
-  );
-
-  return { email, emailVerified, name };
-};
+const decodeRawProfile = Schema.decodeUnknownEffect(RawProfile);
 
 export interface PersonHooks {
   readonly admit: (
@@ -107,6 +90,11 @@ export interface PersonHooks {
     platformId: string | undefined
   ) => Promise<string | undefined>;
   readonly created: () => Promise<void>;
+  readonly platformProfile: (
+    platformId: string,
+    // oxlint-disable-next-line anti-slop/no-unknown-parameters -- Better Auth hands over the raw provider profile; `platformProfile` decodes it with `RawProfile` first.
+    profile: unknown
+  ) => Promise<{ email: string; emailVerified: boolean; name: string }>;
 }
 
 const makeOptions = (settings: AuthSettings, hooks: PersonHooks) =>
@@ -165,7 +153,7 @@ const makeOptions = (settings: AuthSettings, hooks: PersonHooks) =>
                       : Redacted.value(platform.clientSecret),
                   discoveryUrl: discoveryUrlOf(platform.issuer),
                   mapProfileToUser: (profile) =>
-                    mapPlatformProfile(platform.id, profile),
+                    hooks.platformProfile(platform.id, profile),
                   name: platform.name,
                   pkce: true,
                   providerId: platform.id,
@@ -260,6 +248,20 @@ export class Auth extends Context.Service<
         created: () =>
           runPromise(
             Effect.forEach(refreshers, (refresh) => refresh, { discard: true })
+          ),
+        platformProfile: (platformId, profile) =>
+          runPromise(
+            decodeRawProfile(profile).pipe(
+              Effect.orDie,
+              Effect.flatMap((raw) =>
+                profileOf(platformId, claimsOfRawProfile(raw))
+              ),
+              Effect.map(({ email, emailVerified, name }) => ({
+                email,
+                emailVerified,
+                name,
+              }))
+            )
           ),
       });
 

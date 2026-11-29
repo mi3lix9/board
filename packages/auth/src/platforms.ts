@@ -1,4 +1,5 @@
-import { Config, Redacted, Result, Schema } from "effect";
+import { Config, Effect, Redacted, Result, Schema } from "effect";
+import * as Digest from "effect/crypto/Digest";
 
 import { AuthStartupError } from "./auth-startup-error.js";
 
@@ -115,11 +116,6 @@ export const platformsConfig = Config.String("AUTH_PLATFORMS").pipe(
 );
 
 export const RawProfile = Schema.Struct({
-  email: Schema.optional(Schema.String),
-  emailVerified: Schema.optional(Schema.Union([Schema.Boolean, Schema.String])),
-  email_verified: Schema.optional(
-    Schema.Union([Schema.Boolean, Schema.String])
-  ),
   id: Schema.optional(Schema.Union([Schema.String, Schema.Finite])),
   name: Schema.optional(Schema.String),
   preferred_username: Schema.optional(Schema.String),
@@ -129,8 +125,6 @@ export const RawProfile = Schema.Struct({
 export const claimsOfRawProfile = (
   raw: typeof RawProfile.Type
 ): PlatformClaims => ({
-  email: raw.email,
-  email_verified: raw.email_verified ?? raw.emailVerified,
   name: raw.name,
   preferred_username: raw.preferred_username,
   sub: String(raw.sub ?? raw.id ?? ""),
@@ -142,10 +136,6 @@ export const platformById = (
 ) => platforms.find((platform) => platform.id === id);
 
 export const PlatformClaimsSchema = Schema.Struct({
-  email: Schema.optional(Schema.String),
-  email_verified: Schema.optional(
-    Schema.Union([Schema.Boolean, Schema.String])
-  ),
   name: Schema.optional(Schema.String),
   preferred_username: Schema.optional(Schema.String),
   sub: Schema.String,
@@ -153,53 +143,35 @@ export const PlatformClaimsSchema = Schema.Struct({
 
 export type PlatformClaims = typeof PlatformClaimsSchema.Type;
 
-const emailVerifiedOf = (claims: PlatformClaims) =>
-  claims.email_verified === true || claims.email_verified === "true";
+const encoder = new TextEncoder();
 
-const toHex = (bytes: Uint8Array) =>
-  Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+const placeholderEmail = (platformId: string, sub: string) =>
+  Effect.gen(function* makePlaceholderEmail() {
+    const digest = yield* Digest.Digest;
+    const hex = yield* digest.digestHex(Digest.sha256, encoder.encode(sub));
 
-// @effect-diagnostics-next-line asyncFunction:off -- Better Auth's mapProfileToUser callback may return a Promise and the digest is Promise-based.
-export const placeholderEmail = async (platformId: string, sub: string) => {
-  const digest = new Uint8Array(
-    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sub))
-  );
+    const readable = sub
+      .toLowerCase()
+      .replaceAll(/[^a-z0-9._-]/gu, "-")
+      .slice(0, 32);
 
-  const readable = sub
-    .toLowerCase()
-    .replaceAll(/[^a-z0-9._-]/gu, "-")
-    .slice(0, 32);
-
-  return `${readable}-${toHex(digest).slice(0, 16)}@${platformId}.platform.invalid`;
-};
+    return `${readable}-${hex.slice(0, 16)}@${platformId}.platform.invalid`;
+  }).pipe(Effect.provide(Digest.layerWebCrypto), Effect.orDie);
 
 export interface PlatformProfile {
   readonly email: string;
-  readonly emailVerified: boolean;
+  readonly emailVerified: false;
   readonly name: string;
 }
 
-// @effect-diagnostics-next-line asyncFunction:off -- Better Auth's mapProfileToUser callback may return a Promise and the digest is Promise-based.
-export const profileOf = async (
+export const profileOf = (
   platformId: string,
-  claims: PlatformClaims,
-  emailTaken: (email: string) => Promise<boolean>
-): Promise<PlatformProfile> => {
-  const name = claims.name ?? claims.preferred_username ?? claims.sub;
-  const claimed = claims.email?.trim().toLowerCase();
-
-  if (
-    claimed !== undefined &&
-    claimed !== "" &&
-    emailVerifiedOf(claims) &&
-    !(await emailTaken(claimed))
-  ) {
-    return { email: claimed, emailVerified: true, name };
-  }
-
-  return {
-    email: await placeholderEmail(platformId, claims.sub),
-    emailVerified: false,
-    name,
-  };
-};
+  claims: PlatformClaims
+): Effect.Effect<PlatformProfile> =>
+  placeholderEmail(platformId, claims.sub).pipe(
+    Effect.map((email) => ({
+      email,
+      emailVerified: false,
+      name: claims.name ?? claims.preferred_username ?? claims.sub,
+    }))
+  );
