@@ -20,6 +20,7 @@ import {
   RawProfile,
   claimsOfRawProfile,
   discoveryUrlOf,
+  emailRefusal,
   isPlaceholderEmail,
   platformById,
   profileOf,
@@ -98,6 +99,12 @@ export interface PersonHooks {
   ) => Promise<{ email: string; emailVerified: boolean; name: string }>;
 }
 
+const EMAIL_DOMAIN_REFUSED = "email_domain_not_allowed";
+
+const decodeHostedDomain = Schema.decodeUnknownOption(
+  Schema.Struct({ hd: Schema.optional(Schema.String) })
+);
+
 const makeOptions = (settings: AuthSettings, hooks: PersonHooks) =>
   ({
     databaseHooks: {
@@ -138,6 +145,29 @@ const makeOptions = (settings: AuthSettings, hooks: PersonHooks) =>
       },
     },
     baseURL: settings.publicUrl,
+    user: {
+      validateUserInfo: (data) => {
+        const platform =
+          data.source.oauth === undefined
+            ? undefined
+            : platformById(settings.platforms, data.source.oauth.providerId);
+
+        const refusal =
+          platform === undefined
+            ? undefined
+            : emailRefusal(platform, {
+                email: data.user.email ?? "",
+                emailVerified: data.user.emailVerified === true,
+                hd: Option.getOrUndefined(
+                  decodeHostedDomain(data.source.oauth?.profile)
+                )?.hd,
+              });
+
+        return refusal === undefined
+          ? undefined
+          : { error: EMAIL_DOMAIN_REFUSED, errorDescription: refusal };
+      },
+    },
     basePath: AUTH_BASE_PATH,
     emailAndPassword: { enabled: true },
     plugins: [
@@ -259,10 +289,15 @@ export class Auth extends Context.Service<
           ),
         platformProfile: (platformId, profile) =>
           runPromise(
-            decodeRawProfile(profile).pipe(
+            Effect.all({
+              platform: Effect.fromNullishOr(
+                platformById(settings.platforms, platformId)
+              ),
+              raw: decodeRawProfile(profile),
+            }).pipe(
               Effect.orDie,
-              Effect.flatMap((raw) =>
-                profileOf(platformId, claimsOfRawProfile(raw))
+              Effect.flatMap(({ platform, raw }) =>
+                profileOf(platform, claimsOfRawProfile(raw))
               )
             )
           ),

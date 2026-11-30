@@ -14,14 +14,21 @@ export const isPlaceholderEmail = (email: string) =>
 
 export type PlatformSignup = "open" | "policy";
 
+export const GOOGLE_ISSUER = "https://accounts.google.com";
+
+const DOMAIN_PATTERN =
+  /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/u;
+
 export interface PlatformSettings {
   readonly audience: string | undefined;
   readonly clientId: string | undefined;
   readonly clientSecret: Redacted.Redacted | undefined;
+  readonly domains: readonly string[];
   readonly id: string;
   readonly issuer: string;
   readonly name: string;
   readonly signup: PlatformSignup;
+  readonly trustEmail: boolean;
 }
 
 const PlatformJson = Schema.Array(
@@ -29,10 +36,12 @@ const PlatformJson = Schema.Array(
     audience: Schema.optional(Schema.String),
     clientId: Schema.optional(Schema.String),
     clientSecret: Schema.optional(Schema.String),
+    domains: Schema.optional(Schema.Array(Schema.String)),
     id: Schema.String.check(Schema.isPattern(PLATFORM_ID_PATTERN)),
     issuer: Schema.String,
     name: Schema.String,
     signup: Schema.optional(Schema.Literals(["open", "policy"])),
+    trustEmail: Schema.optional(Schema.Boolean),
   })
 );
 
@@ -45,7 +54,7 @@ const EXAMPLE =
 
 const invalid = (detail: string) =>
   new AuthStartupError({
-    message: `AUTH_PLATFORMS is invalid: ${detail}. It is a JSON array of platforms with an \`id\` (lowercase letters, digits and dashes, at most 32), a \`name\`, an https \`issuer\`, and optional \`clientId\`, \`clientSecret\`, \`audience\` and \`signup\` ("open" or "policy"). Fix: correct \`AUTH_PLATFORMS\`, for example \`${EXAMPLE}\`.`,
+    message: `AUTH_PLATFORMS is invalid: ${detail}. It is a JSON array of platforms with an \`id\` (lowercase letters, digits and dashes, at most 32), a \`name\`, an https \`issuer\`, and optional \`clientId\`, \`clientSecret\`, \`audience\`, \`signup\` ("open" or "policy"), \`trustEmail\` and \`domains\`. Fix: correct \`AUTH_PLATFORMS\`, for example \`${EXAMPLE}\`.`,
   });
 
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost"]);
@@ -64,6 +73,26 @@ const issuerProblem = (issuer: string): string | undefined => {
   return url.protocol === "http:" && LOCAL_HOSTS.has(url.hostname)
     ? undefined
     : `issuer "${issuer}" must be https (http is allowed only for 127.0.0.1 and localhost)`;
+};
+
+const normalizeDomain = (domain: string) => domain.trim().toLowerCase();
+
+const domainsProblem = (
+  id: string,
+  trustEmail: boolean,
+  domains: readonly string[]
+): string | undefined => {
+  if (domains.length > 0 && !trustEmail) {
+    return `platform "${id}" lists domains but does not set trustEmail, and domains are checked against the email it vouches for`;
+  }
+
+  const bad = domains.find(
+    (domain) => !DOMAIN_PATTERN.test(normalizeDomain(domain))
+  );
+
+  return bad === undefined
+    ? undefined
+    : `platform "${id}" lists domain "${bad}", which is not a host name like acme.example`;
 };
 
 export const trimIssuer = (issuer: string) => issuer.replace(/\/+$/u, "");
@@ -105,7 +134,11 @@ export const parsePlatforms = (
   }
 
   const problem = entries
-    .map((entry) => issuerProblem(entry.issuer))
+    .map(
+      (entry) =>
+        issuerProblem(entry.issuer) ??
+        domainsProblem(entry.id, entry.trustEmail === true, entry.domains ?? [])
+    )
     .find((found) => found !== undefined);
 
   if (problem !== undefined) {
@@ -120,10 +153,12 @@ export const parsePlatforms = (
         entry.clientSecret === undefined
           ? undefined
           : Redacted.make(entry.clientSecret),
+      domains: (entry.domains ?? []).map(normalizeDomain),
       id: entry.id,
       issuer: trimIssuer(entry.issuer),
       name: entry.name,
       signup: entry.signup ?? "policy",
+      trustEmail: entry.trustEmail === true,
     }))
   );
 };
@@ -132,7 +167,14 @@ export const platformsConfig = Config.String("AUTH_PLATFORMS").pipe(
   Config.withDefault("")
 );
 
+const EmailVerifiedClaim = Schema.optional(
+  Schema.Union([Schema.Boolean, Schema.Literals(["true", "false"])])
+);
+
 export const RawProfile = Schema.Struct({
+  email: Schema.optional(Schema.String),
+  email_verified: EmailVerifiedClaim,
+  hd: Schema.optional(Schema.String),
   id: Schema.optional(Schema.Union([Schema.String, Schema.Finite])),
   name: Schema.optional(Schema.String),
   preferred_username: Schema.optional(Schema.String),
@@ -142,6 +184,9 @@ export const RawProfile = Schema.Struct({
 export const claimsOfRawProfile = (
   raw: typeof RawProfile.Type
 ): PlatformClaims => ({
+  email: raw.email,
+  email_verified: raw.email_verified,
+  hd: raw.hd,
   name: raw.name,
   preferred_username: raw.preferred_username,
   sub: String(raw.sub ?? raw.id ?? ""),
@@ -153,6 +198,9 @@ export const platformById = (
 ) => platforms.find((platform) => platform.id === id);
 
 export const PlatformClaimsSchema = Schema.Struct({
+  email: Schema.optional(Schema.String),
+  email_verified: EmailVerifiedClaim,
+  hd: Schema.optional(Schema.String),
   name: Schema.optional(Schema.String),
   preferred_username: Schema.optional(Schema.String),
   sub: Schema.String,
@@ -177,18 +225,72 @@ const placeholderEmail = (platformId: string, sub: string) =>
 
 export interface PlatformProfile {
   readonly email: string;
-  readonly emailVerified: false;
+  readonly emailVerified: boolean;
   readonly name: string;
 }
 
-export const profileOf = (
-  platformId: string,
+export const trustedEmailOf = (
+  platform: PlatformSettings,
   claims: PlatformClaims
-): Effect.Effect<PlatformProfile> =>
-  placeholderEmail(platformId, claims.sub).pipe(
-    Effect.map((email) => ({
-      email,
-      emailVerified: false,
-      name: claims.name ?? claims.preferred_username ?? claims.sub,
-    }))
-  );
+) => {
+  const verified =
+    claims.email_verified === true || claims.email_verified === "true";
+
+  return platform.trustEmail && verified && claims.email !== undefined
+    ? claims.email.trim().toLowerCase()
+    : undefined;
+};
+
+export const profileOf = (
+  platform: PlatformSettings,
+  claims: PlatformClaims
+): Effect.Effect<PlatformProfile> => {
+  const name = claims.name ?? claims.preferred_username ?? claims.sub;
+  const trusted = trustedEmailOf(platform, claims);
+
+  return trusted === undefined
+    ? placeholderEmail(platform.id, claims.sub).pipe(
+        Effect.map((email) => ({ email, emailVerified: false, name }))
+      )
+    : Effect.succeed({ email: trusted, emailVerified: true, name });
+};
+
+export interface EmailEvidence {
+  readonly email: string;
+  readonly emailVerified: boolean;
+  readonly hd: string | undefined;
+}
+
+const domainOf = (email: string) =>
+  email
+    .slice(email.lastIndexOf("@") + 1)
+    .trim()
+    .toLowerCase();
+
+export const emailRefusal = (
+  platform: PlatformSettings,
+  evidence: EmailEvidence
+): string | undefined => {
+  if (platform.domains.length === 0) {
+    return undefined;
+  }
+
+  const fix = `Fix: sign in with an account in ${platform.domains.join(", ")}, or add its domain to \`domains\` for ${platform.id} in \`AUTH_PLATFORMS\`.`;
+
+  if (!evidence.emailVerified || isPlaceholderEmail(evidence.email)) {
+    return `${platform.name} did not vouch for a verified email, and this board admits only verified addresses in ${platform.domains.join(", ")}. ${fix}`;
+  }
+
+  const domain = domainOf(evidence.email);
+
+  if (!platform.domains.includes(domain)) {
+    return `${evidence.email} is in ${domain}, and ${platform.name} sign-in is limited to ${platform.domains.join(", ")}. ${fix}`;
+  }
+
+  const hostedDomain = evidence.hd?.trim().toLowerCase();
+
+  return platform.issuer === GOOGLE_ISSUER &&
+    (hostedDomain === undefined || !platform.domains.includes(hostedDomain))
+    ? `${evidence.email} is not a Google Workspace account of ${platform.domains.join(", ")}, and a personal Google account can use a company address. ${fix}`
+    : undefined;
+};

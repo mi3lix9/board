@@ -64,13 +64,13 @@ const createVerified = (email: string) =>
 
     return yield* Effect.exit(
       Effect.promise(() =>
-        context.internalAdapter.createUser(
+        context.internalAdapter.createOAuthUser(
           {
             email,
             emailVerified: true,
             name: email.split("@")[0] ?? email,
           },
-          { method: "oauth", oauth: { providerId: "github" } }
+          { accountId: email, providerId: "github" }
         )
       )
     );

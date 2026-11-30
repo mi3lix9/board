@@ -8,6 +8,7 @@ import type { CryptoKey } from "jose";
 export interface Identity {
   readonly email?: string;
   readonly email_verified?: boolean;
+  readonly hd?: string;
   readonly name?: string;
   readonly preferred_username?: string;
   readonly sub: string;

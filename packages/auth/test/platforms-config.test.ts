@@ -27,9 +27,11 @@ interface Extra {
   readonly audience?: string;
   readonly clientId?: string;
   readonly clientSecret?: string;
+  readonly domains?: readonly string[];
   readonly issuer?: string;
   readonly name?: string;
   readonly signup?: string;
+  readonly trustEmail?: boolean;
 }
 
 const entry = (id: string, extra: Extra = {}) => ({
@@ -120,6 +122,56 @@ it("keeps the client secret redacted and trims the issuer", () => {
   expect(Redacted.value(platform?.clientSecret ?? Redacted.make(""))).toBe(
     "s3cret"
   );
+});
+
+it("does not trust a platform's email unless it says so", () => {
+  const parsed = parsePlatforms(platformJson([entry("a")]));
+  const [platform] = Result.isSuccess(parsed) ? parsed.success : [];
+
+  expect(platform?.trustEmail).toBe(false);
+  expect(platform?.domains).toEqual([]);
+});
+
+it("keeps trusted email domains in lowercase", () => {
+  const parsed = parsePlatforms(
+    platformJson([
+      entry("a", {
+        domains: [" Acme.Example ", "b.acme.test"],
+        trustEmail: true,
+      }),
+    ])
+  );
+
+  const [platform] = Result.isSuccess(parsed) ? parsed.success : [];
+
+  expect(platform?.trustEmail).toBe(true);
+  expect(platform?.domains).toEqual(["acme.example", "b.acme.test"]);
+});
+
+it("refuses domains on a platform whose email is not trusted", () => {
+  const message = failureOf(
+    platformJson([entry("a", { domains: ["acme.example"] })])
+  );
+
+  expect(message).toMatch(FENCE);
+  expect(message).toContain("trustEmail");
+});
+
+it("refuses a domain that is not a host name", () => {
+  for (const domain of [
+    "",
+    "acme",
+    "@acme.example",
+    "acme.example/x",
+    "a b.example",
+  ]) {
+    const message = failureOf(
+      platformJson([entry("a", { domains: [domain], trustEmail: true })])
+    );
+
+    expect(message).toMatch(FENCE);
+    expect(message).toContain("domain");
+  }
 });
 
 it("refuses text that is not a JSON array of platforms", () => {

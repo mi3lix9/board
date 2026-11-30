@@ -16,10 +16,15 @@ import { withPlatformOrigin } from "./platform-origin.js";
 import {
   PlatformClaimsSchema,
   discoveryUrlOf,
+  emailRefusal,
   profileOf,
   trimIssuer,
 } from "./platforms.js";
-import type { PlatformClaims, PlatformSettings } from "./platforms.js";
+import type {
+  PlatformClaims,
+  PlatformProfile,
+  PlatformSettings,
+} from "./platforms.js";
 import { Unauthenticated } from "./unauthenticated.js";
 
 const COMPACT_JWT = /^[\w-]+\.[\w-]+\.[\w-]*$/u;
@@ -107,6 +112,18 @@ const discoverKeys = (platform: PlatformSettings) =>
     Effect.provide(FetchHttpClient.layer)
   );
 
+const admitted = (
+  platform: PlatformSettings,
+  claims: PlatformClaims,
+  profile: PlatformProfile
+) => {
+  const refusal = emailRefusal(platform, { ...profile, hd: claims.hd });
+
+  return refusal === undefined
+    ? Effect.void
+    : Effect.fail(refused(platform, refusal));
+};
+
 const makePlatformTokens = Effect.gen(function* makePlatformTokens() {
   const { instance, settings } = yield* Auth;
   const context = yield* Effect.promise(() => instance.$context);
@@ -166,42 +183,83 @@ const makePlatformTokens = Effect.gen(function* makePlatformTokens() {
 
   const createLinkedUser = (
     platform: PlatformSettings,
-    claims: PlatformClaims
+    claims: PlatformClaims,
+    profile: PlatformProfile
   ) =>
-    profileOf(platform.id, claims).pipe(
-      Effect.flatMap((profile) =>
-        Effect.tryPromise({
-          catch: (cause) =>
-            new Unauthenticated({
-              message: `${platform.name} person ${claims.sub} could not be created: ${messageOf(cause)}. Either sign-up refused them or their placeholder address is taken. Fix: if sign-up refused them, set \`signup\` to "open" for ${platform.id} in \`AUTH_PLATFORMS\` or admit them through \`AUTH_SIGNUP\`; if the address is taken, delete the account that holds it.`,
-            }),
-          try: () =>
-            withPlatformOrigin(platform.id, () =>
-              context.internalAdapter.createOAuthUser(profile, {
-                accountId: claims.sub,
-                providerId: platform.id,
-              })
-            ),
-        })
-      ),
-      Effect.map((created) => created.user.id)
-    );
+    Effect.tryPromise({
+      catch: (cause) =>
+        new Unauthenticated({
+          message: `${platform.name} person ${claims.sub} could not be created: ${messageOf(cause)}. Either sign-up refused them or their address is taken. Fix: if sign-up refused them, set \`signup\` to "open" for ${platform.id} in \`AUTH_PLATFORMS\` or admit them through \`AUTH_SIGNUP\`; if the address is taken, delete the account that holds it.`,
+        }),
+      try: () =>
+        withPlatformOrigin(platform.id, () =>
+          context.internalAdapter.createOAuthUser(profile, {
+            accountId: claims.sub,
+            providerId: platform.id,
+          })
+        ),
+    }).pipe(Effect.map((created) => created.user.id));
 
-  const userIdFor = (platform: PlatformSettings, claims: PlatformClaims) =>
+  const linkToOwner = (
+    platform: PlatformSettings,
+    claims: PlatformClaims,
+    owner: { readonly emailVerified: boolean; readonly id: string }
+  ) =>
+    owner.emailVerified
+      ? Effect.promise(() =>
+          context.internalAdapter.linkAccount({
+            accountId: claims.sub,
+            providerId: platform.id,
+            userId: owner.id,
+          })
+        ).pipe(Effect.as(owner.id))
+      : Effect.fail(
+          new Unauthenticated({
+            message: `${platform.name} person ${claims.sub} vouches for an address that belongs to a person who has not verified it, so linking them could hand that account to someone else. Fix: have that person verify their email, or delete the unverified account.`,
+          })
+        );
+
+  const firstUse = (
+    platform: PlatformSettings,
+    claims: PlatformClaims,
+    profile: PlatformProfile
+  ) =>
+    profile.emailVerified
+      ? Effect.promise(() =>
+          context.internalAdapter.findUserByEmail(profile.email)
+        ).pipe(
+          Effect.flatMap((found) =>
+            found === null
+              ? createLinkedUser(platform, claims, profile)
+              : linkToOwner(platform, claims, found.user)
+          )
+        )
+      : createLinkedUser(platform, claims, profile);
+
+  const userIdFor = (
+    platform: PlatformSettings,
+    claims: PlatformClaims,
+    profile: PlatformProfile
+  ) =>
     creating.withPermit(
       findLinkedUser(platform, claims.sub).pipe(
         Effect.flatMap((account) =>
           account === null
-            ? createLinkedUser(platform, claims)
+            ? firstUse(platform, claims, profile)
             : Effect.succeed(account.userId)
         )
       )
     );
 
   const resolveUserId = (platform: PlatformSettings, token: string) =>
-    verify(platform, token).pipe(
-      Effect.flatMap((claims) => userIdFor(platform, claims))
-    );
+    Effect.gen(function* resolvePlatformUser() {
+      const claims = yield* verify(platform, token);
+      const profile = yield* profileOf(platform, claims);
+
+      yield* admitted(platform, claims, profile);
+
+      return yield* userIdFor(platform, claims, profile);
+    });
 
   return { platforms: settings.platforms, resolveUserId };
 });

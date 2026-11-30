@@ -71,10 +71,12 @@ const platformOf = (id: string, issuer: FakeIssuer): PlatformSettings => ({
   audience: issuer.audience,
   clientId: undefined,
   clientSecret: undefined,
+  domains: [],
   id,
   issuer: issuer.issuer,
   name: id,
   signup: "open",
+  trustEmail: false,
 });
 
 const compact = "eng/=platform:jaicome:read+post;ops/=platform:jaicome:read";

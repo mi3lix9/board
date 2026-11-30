@@ -34,6 +34,7 @@ import {
   send,
   sendJson,
 } from "./harness.js";
+import { oidcLogin } from "./platform-login.js";
 
 const SECRET_VALUE = "super-secret-value";
 
@@ -61,10 +62,12 @@ const platformOf = (
   audience: fake.audience,
   clientId: fake.clientId,
   clientSecret: Redacted.make(SECRET_VALUE),
+  domains: [],
   id,
   issuer: fake.issuer,
   name: id === "jaicome" ? "Jaicome" : "Netzero",
   signup,
+  trustEmail: false,
 });
 
 const live = Layer.unwrap(
@@ -80,19 +83,23 @@ const live = Layer.unwrap(
             audience: "admin",
             clientId: undefined,
             clientSecret: undefined,
+            domains: [],
             id: "jaicome-admin",
             issuer: jaicome.issuer,
             name: "Jaicome Admin",
             signup: "open",
+            trustEmail: false,
           },
           {
             audience: "board",
             clientId: undefined,
             clientSecret: undefined,
+            domains: [],
             id: "legacy",
             issuer: "https://legacy.example",
             name: "Legacy",
             signup: "policy",
+            trustEmail: false,
           },
         ],
         publicUrl: PUBLIC_URL,
@@ -130,37 +137,6 @@ const identityOf = (
 const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
 
 const principalOfToken = (token: string) => resolveWith(bearer(token));
-
-const Started = Schema.Struct({ url: Schema.String });
-
-const oidcLogin = Effect.fnUntraced(function* oidcLogin(
-  provider: string,
-  fake: FakePlatformServer,
-  identity: Identity,
-  callbackURL?: string
-) {
-  yield* fake.loginAs(identity);
-
-  const started = yield* sendJson("/api/auth/sign-in/social", {
-    callbackURL: callbackURL ?? "/",
-    provider,
-  });
-
-  const { url } = yield* readJson(Started, started);
-
-  const authorized = yield* Effect.promise(() =>
-    // @effect-diagnostics-next-line globalFetchInEffect:off -- the test plays the browser against the in-process fake provider.
-    fetch(url, { redirect: "manual" })
-  );
-
-  const callback = new URL(authorized.headers.get("location") ?? "");
-
-  const finished = yield* send(`${callback.pathname}${callback.search}`, {
-    headers: { cookie: cookieOf(started) },
-  });
-
-  return { cookie: cookieOf(finished), finished };
-});
 
 const idTokenSignIn = (
   fake: FakePlatformServer,
