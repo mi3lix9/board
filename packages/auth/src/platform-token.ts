@@ -203,7 +203,7 @@ const makePlatformTokens = Effect.gen(function* makePlatformTokens() {
         ).pipe(Effect.as(owner.id))
       : Effect.fail(
           new Unauthenticated({
-            message: `${platform.name} person ${claims.sub} vouches for an address that belongs to a person who has not verified it, so linking them could hand that account to someone else. Fix: have that person verify their email, or delete the unverified account.`,
+            message: `${platform.name} person ${claims.sub} vouches for an address that belongs to a person who has not verified it, so linking them could hand that account to someone else. Fix: have that person verify their email, or delete their \`user\` row so the platform person can be created.`,
           })
         );
 
@@ -247,7 +247,7 @@ const makePlatformTokens = Effect.gen(function* makePlatformTokens() {
       const refusal = emailRefusal(platform, { ...profile, hd: claims.hd });
 
       if (refusal !== undefined) {
-        return yield* Effect.fail(refused(platform, refusal));
+        return yield* Effect.fail(new Unauthenticated({ message: refusal }));
       }
 
       return yield* userIdFor(platform, claims, profile);

@@ -64,7 +64,7 @@ it.prop(
           emailVerified: true,
           hd: undefined,
         })
-      ).toContain(domain);
+      ).toMatch(new RegExp(`${domain}.+Fix: .+\``, "su"));
     }
   }
 );
@@ -102,13 +102,3 @@ it.prop(
     ).toBeUndefined();
   }
 );
-
-it("names the fix in every refusal", () => {
-  const refusal = emailRefusal(platformWith(["acme.test"]), {
-    email: "eve@evil.test",
-    emailVerified: true,
-    hd: undefined,
-  });
-
-  expect(refusal).toMatch(/Fix: .+`.+`/u);
-});

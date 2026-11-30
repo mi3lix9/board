@@ -227,6 +227,7 @@ it.layer(live)("trusted provider emails", (suite) => {
 
       expect(failure).toBeInstanceOf(Unauthenticated);
       expect(failure.message).toContain("evil.test");
+      expect(failure.message.match(/Fix: /gu)).toHaveLength(1);
     })
   );
 

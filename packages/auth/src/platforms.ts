@@ -2,6 +2,7 @@ import { Config, Effect, Redacted, Result, Schema } from "effect";
 import * as Digest from "effect/crypto/Digest";
 
 import { AuthStartupError } from "./auth-startup-error.js";
+import { normalizeEmail } from "./signup.js";
 
 export const PLATFORM_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,31}$/u;
 
@@ -75,8 +76,6 @@ const issuerProblem = (issuer: string): string | undefined => {
     : `issuer "${issuer}" must be https (http is allowed only for 127.0.0.1 and localhost)`;
 };
 
-const normalizeDomain = (domain: string) => domain.trim().toLowerCase();
-
 const domainsProblem = (
   id: string,
   trustEmail: boolean,
@@ -87,7 +86,7 @@ const domainsProblem = (
   }
 
   const bad = domains.find(
-    (domain) => !DOMAIN_PATTERN.test(normalizeDomain(domain))
+    (domain) => !DOMAIN_PATTERN.test(normalizeEmail(domain))
   );
 
   return bad === undefined
@@ -153,7 +152,7 @@ export const parsePlatforms = (
         entry.clientSecret === undefined
           ? undefined
           : Redacted.make(entry.clientSecret),
-      domains: (entry.domains ?? []).map(normalizeDomain),
+      domains: (entry.domains ?? []).map((domain) => normalizeEmail(domain)),
       id: entry.id,
       issuer: trimIssuer(entry.issuer),
       name: entry.name,
@@ -167,14 +166,16 @@ export const platformsConfig = Config.String("AUTH_PLATFORMS").pipe(
   Config.withDefault("")
 );
 
-const EmailVerifiedClaim = Schema.optional(
-  Schema.Union([Schema.Boolean, Schema.Literals(["true", "false"])])
-);
+const EmailClaims = {
+  email: Schema.optional(Schema.String),
+  email_verified: Schema.optional(
+    Schema.Union([Schema.Boolean, Schema.Literals(["true", "false"])])
+  ),
+  hd: Schema.optional(Schema.String),
+};
 
 export const RawProfile = Schema.Struct({
-  email: Schema.optional(Schema.String),
-  email_verified: EmailVerifiedClaim,
-  hd: Schema.optional(Schema.String),
+  ...EmailClaims,
   id: Schema.optional(Schema.Union([Schema.String, Schema.Finite])),
   name: Schema.optional(Schema.String),
   preferred_username: Schema.optional(Schema.String),
@@ -198,9 +199,7 @@ export const platformById = (
 ) => platforms.find((platform) => platform.id === id);
 
 export const PlatformClaimsSchema = Schema.Struct({
-  email: Schema.optional(Schema.String),
-  email_verified: EmailVerifiedClaim,
-  hd: Schema.optional(Schema.String),
+  ...EmailClaims,
   name: Schema.optional(Schema.String),
   preferred_username: Schema.optional(Schema.String),
   sub: Schema.String,
@@ -240,7 +239,7 @@ export const profileOf = (
 
   return platform.trustEmail && verified && claims.email !== undefined
     ? Effect.succeed({
-        email: claims.email.trim().toLowerCase(),
+        email: normalizeEmail(claims.email),
         emailVerified: true,
         name,
       })
@@ -256,10 +255,7 @@ interface EmailEvidence {
 }
 
 const domainOf = (email: string) =>
-  email
-    .slice(email.lastIndexOf("@") + 1)
-    .trim()
-    .toLowerCase();
+  normalizeEmail(email.slice(email.lastIndexOf("@") + 1));
 
 export const emailRefusal = (
   platform: PlatformSettings,
@@ -269,22 +265,24 @@ export const emailRefusal = (
     return undefined;
   }
 
-  const fix = `Fix: sign in with an account in ${platform.domains.join(", ")}, or add its domain to \`domains\` for ${platform.id} in \`AUTH_PLATFORMS\`.`;
+  const allowed = platform.domains.join(", ");
+  const fix = `Fix: sign in with an account in ${allowed}, or add its domain to \`domains\` for ${platform.id} in \`AUTH_PLATFORMS\`.`;
 
   if (!evidence.emailVerified) {
-    return `${platform.name} did not vouch for a verified email, and this board admits only verified addresses in ${platform.domains.join(", ")}. ${fix}`;
+    return `${platform.name} did not vouch for a verified email, and this board admits only verified addresses in ${allowed}. ${fix}`;
   }
 
   const domain = domainOf(evidence.email);
 
   if (!platform.domains.includes(domain)) {
-    return `${evidence.email} is in ${domain}, and ${platform.name} sign-in is limited to ${platform.domains.join(", ")}. ${fix}`;
+    return `${evidence.email} is in ${domain}, and ${platform.name} sign-in is limited to ${allowed}. ${fix}`;
   }
 
-  const hostedDomain = evidence.hd?.trim().toLowerCase();
+  const hostedDomain =
+    evidence.hd === undefined ? undefined : normalizeEmail(evidence.hd);
 
   return platform.issuer === GOOGLE_ISSUER &&
     (hostedDomain === undefined || !platform.domains.includes(hostedDomain))
-    ? `${evidence.email} is not a Google Workspace account of ${platform.domains.join(", ")}, and a personal Google account can use a company address. ${fix}`
+    ? `${evidence.email} is not a Google Workspace account of ${allowed}, and a personal Google account can use a company address. ${fix}`
     : undefined;
 };
