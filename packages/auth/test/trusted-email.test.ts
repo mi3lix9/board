@@ -11,7 +11,7 @@ import {
 import type { PlatformSettings } from "../src/index.js";
 import { startFakePlatform } from "./fake-platform.js";
 import type { FakePlatformServer } from "./fake-platform.js";
-import { PUBLIC_URL, SECRET, resolveWith } from "./harness.js";
+import { PUBLIC_URL, SECRET, resolveWith, sendJson } from "./harness.js";
 import { oidcLogin } from "./platform-login.js";
 
 class Providers extends Context.Service<
@@ -207,6 +207,27 @@ it.layer(live)("trusted provider emails", (suite) => {
         expect(again.cookie).not.toContain("session_token");
         expect(errorOf(again.finished)).toBe("email_domain_not_allowed");
       })
+  );
+
+  suite.effect("an ID-token sign-in from another domain is refused", () =>
+    Effect.gen(function* idTokenDomain() {
+      const { acme } = yield* Providers;
+
+      const token = yield* acme.mint(
+        { email: "idt@evil.test", email_verified: true, sub: "sub-idt-evil" },
+        { audience: acme.clientId }
+      );
+
+      const response = yield* sendJson("/api/auth/sign-in/social", {
+        idToken: { token },
+        provider: "acme",
+      });
+
+      const body = yield* Effect.promise(() => response.text());
+
+      expect(response.status).toBe(403);
+      expect(body).toContain("email_domain_not_allowed");
+    })
   );
 
   suite.effect("a provider token outside the domains is refused", () =>

@@ -1,7 +1,7 @@
 import { expect, it } from "@effect/vitest";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 
-import { GOOGLE_ISSUER, emailRefusal } from "../src/platforms.js";
+import { GOOGLE_ISSUER, emailRefusal, profileOf } from "../src/platforms.js";
 import type { PlatformSettings } from "../src/platforms.js";
 
 const Label = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9]{0,9}$/u));
@@ -101,4 +101,23 @@ it.prop(
       emailRefusal(platform, { ...person, hd: `${label}.test` })
     ).toBeUndefined();
   }
+);
+
+it.effect.prop(
+  "a trusted platform keeps a verified email and falls back to the stand-in address otherwise",
+  { label: Label, local: Local, verified: Schema.Boolean },
+  ({ label, local, verified }) =>
+    Effect.gen(function* trustedProfile() {
+      const profile = yield* profileOf(platformWith([]), {
+        email: `${local.toUpperCase()}@${label}.test`,
+        email_verified: verified,
+        sub: `sub-${local}`,
+      });
+
+      expect([profile.email, profile.emailVerified]).toEqual(
+        verified
+          ? [`${local}@${label}.test`, true]
+          : [expect.stringMatching(/@company\.platform\.invalid$/u), false]
+      );
+    })
 );
