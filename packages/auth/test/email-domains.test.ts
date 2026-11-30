@@ -105,7 +105,16 @@ it.prop(
 
 it.effect.prop(
   "a trusted platform keeps a verified email and falls back to the stand-in address otherwise",
-  { label: Label, local: Local, verified: Schema.Boolean },
+  {
+    label: Label,
+    local: Local,
+    verified: Schema.Union([
+      Schema.Boolean,
+      Schema.Literals(["true", "false", "TRUE", "yes", ""]),
+      Schema.Null,
+      Schema.Finite,
+    ]),
+  },
   ({ label, local, verified }) =>
     Effect.gen(function* trustedProfile() {
       const profile = yield* profileOf(platformWith([]), {
@@ -115,7 +124,7 @@ it.effect.prop(
       });
 
       expect([profile.email, profile.emailVerified]).toEqual(
-        verified
+        verified === true || verified === "true"
           ? [`${local}@${label}.test`, true]
           : [expect.stringMatching(/@company\.platform\.invalid$/u), false]
       );

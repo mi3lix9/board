@@ -410,6 +410,7 @@ it.layer(live)("platform sign-in and tokens", (suite) => {
     "odd email claims never stop a platform that does not trust emails",
     {
       email: Schema.Union([Schema.Null, Schema.Finite, Schema.Boolean]),
+      hd: Schema.Union([Schema.Null, Schema.Finite, Schema.Boolean]),
       local: Local,
       sub: Sub,
       verified: Schema.Union([
@@ -418,7 +419,7 @@ it.layer(live)("platform sign-in and tokens", (suite) => {
         Schema.Finite,
       ]),
     },
-    ({ email, local, sub, verified }) =>
+    ({ email, hd, local, sub, verified }) =>
       Effect.gen(function* oddClaims() {
         const { jaicome } = yield* Platforms;
 
@@ -426,7 +427,7 @@ it.layer(live)("platform sign-in and tokens", (suite) => {
           yield* jaicome.mint({
             email,
             email_verified: verified,
-            hd: verified,
+            hd,
             sub: `${sub}-odd`,
           })
         );
@@ -434,7 +435,7 @@ it.layer(live)("platform sign-in and tokens", (suite) => {
         const login = yield* oidcLogin("jaicome", jaicome, {
           email: `${local}@example.com`,
           email_verified: verified,
-          hd: email,
+          hd,
           sub: `${sub}-odd-oidc`,
         });
 

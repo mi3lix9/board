@@ -174,7 +174,9 @@ const EmailClaims = {
 
 const decodeText = Schema.decodeUnknownOption(Schema.String);
 
-export const claimText = (claim: PlatformClaims["hd"]) =>
+export type ClaimValue = PlatformClaims[keyof typeof EmailClaims];
+
+export const claimText = (claim: ClaimValue) =>
   Option.getOrUndefined(decodeText(claim));
 
 export const RawProfile = Schema.Struct({

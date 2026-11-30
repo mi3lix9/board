@@ -18,6 +18,7 @@ import type { DatabaseTarget } from "./database-target.js";
 import { platformOriginOf } from "./platform-origin.js";
 import {
   RawProfile,
+  claimText,
   claimsOfRawProfile,
   discoveryUrlOf,
   emailRefusal,
@@ -101,10 +102,6 @@ export interface PersonHooks {
 
 const EMAIL_DOMAIN_REFUSED = "email_domain_not_allowed";
 
-const decodeHostedDomain = Schema.decodeUnknownOption(
-  Schema.Struct({ hd: Schema.optional(Schema.String) })
-);
-
 const makeOptions = (settings: AuthSettings, hooks: PersonHooks) =>
   ({
     databaseHooks: {
@@ -158,9 +155,7 @@ const makeOptions = (settings: AuthSettings, hooks: PersonHooks) =>
             : emailRefusal(platform, {
                 email: data.user.email ?? "",
                 emailVerified: data.user.emailVerified === true,
-                hd: Option.getOrUndefined(
-                  decodeHostedDomain(data.source.oauth?.profile)
-                )?.hd,
+                hd: claimText(data.source.oauth?.profile?.hd),
               });
 
         return refusal === undefined
