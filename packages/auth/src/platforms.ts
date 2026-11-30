@@ -229,33 +229,27 @@ export interface PlatformProfile {
   readonly name: string;
 }
 
-export const trustedEmailOf = (
-  platform: PlatformSettings,
-  claims: PlatformClaims
-) => {
-  const verified =
-    claims.email_verified === true || claims.email_verified === "true";
-
-  return platform.trustEmail && verified && claims.email !== undefined
-    ? claims.email.trim().toLowerCase()
-    : undefined;
-};
-
 export const profileOf = (
   platform: PlatformSettings,
   claims: PlatformClaims
 ): Effect.Effect<PlatformProfile> => {
   const name = claims.name ?? claims.preferred_username ?? claims.sub;
-  const trusted = trustedEmailOf(platform, claims);
 
-  return trusted === undefined
-    ? placeholderEmail(platform.id, claims.sub).pipe(
+  const verified =
+    claims.email_verified === true || claims.email_verified === "true";
+
+  return platform.trustEmail && verified && claims.email !== undefined
+    ? Effect.succeed({
+        email: claims.email.trim().toLowerCase(),
+        emailVerified: true,
+        name,
+      })
+    : placeholderEmail(platform.id, claims.sub).pipe(
         Effect.map((email) => ({ email, emailVerified: false, name }))
-      )
-    : Effect.succeed({ email: trusted, emailVerified: true, name });
+      );
 };
 
-export interface EmailEvidence {
+interface EmailEvidence {
   readonly email: string;
   readonly emailVerified: boolean;
   readonly hd: string | undefined;
@@ -277,7 +271,7 @@ export const emailRefusal = (
 
   const fix = `Fix: sign in with an account in ${platform.domains.join(", ")}, or add its domain to \`domains\` for ${platform.id} in \`AUTH_PLATFORMS\`.`;
 
-  if (!evidence.emailVerified || isPlaceholderEmail(evidence.email)) {
+  if (!evidence.emailVerified) {
     return `${platform.name} did not vouch for a verified email, and this board admits only verified addresses in ${platform.domains.join(", ")}. ${fix}`;
   }
 

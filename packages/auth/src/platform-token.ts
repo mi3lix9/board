@@ -112,18 +112,6 @@ const discoverKeys = (platform: PlatformSettings) =>
     Effect.provide(FetchHttpClient.layer)
   );
 
-const admitted = (
-  platform: PlatformSettings,
-  claims: PlatformClaims,
-  profile: PlatformProfile
-) => {
-  const refusal = emailRefusal(platform, { ...profile, hd: claims.hd });
-
-  return refusal === undefined
-    ? Effect.void
-    : Effect.fail(refused(platform, refusal));
-};
-
 const makePlatformTokens = Effect.gen(function* makePlatformTokens() {
   const { instance, settings } = yield* Auth;
   const context = yield* Effect.promise(() => instance.$context);
@@ -256,7 +244,11 @@ const makePlatformTokens = Effect.gen(function* makePlatformTokens() {
       const claims = yield* verify(platform, token);
       const profile = yield* profileOf(platform, claims);
 
-      yield* admitted(platform, claims, profile);
+      const refusal = emailRefusal(platform, { ...profile, hd: claims.hd });
+
+      if (refusal !== undefined) {
+        return yield* Effect.fail(refused(platform, refusal));
+      }
 
       return yield* userIdFor(platform, claims, profile);
     });
