@@ -15,6 +15,7 @@ import { Auth } from "./auth.js";
 import { withPlatformOrigin } from "./platform-origin.js";
 import {
   PlatformClaimsSchema,
+  claimText,
   discoveryUrlOf,
   emailRefusal,
   profileOf,
@@ -244,7 +245,10 @@ const makePlatformTokens = Effect.gen(function* makePlatformTokens() {
       const claims = yield* verify(platform, token);
       const profile = yield* profileOf(platform, claims);
 
-      const refusal = emailRefusal(platform, { ...profile, hd: claims.hd });
+      const refusal = emailRefusal(platform, {
+        ...profile,
+        hd: claimText(claims.hd),
+      });
 
       if (refusal !== undefined) {
         return yield* Effect.fail(new Unauthenticated({ message: refusal }));

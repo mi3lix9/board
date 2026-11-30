@@ -1,4 +1,4 @@
-import { Config, Effect, Redacted, Result, Schema } from "effect";
+import { Config, Effect, Option, Redacted, Result, Schema } from "effect";
 import * as Digest from "effect/crypto/Digest";
 
 import { AuthStartupError } from "./auth-startup-error.js";
@@ -167,12 +167,15 @@ export const platformsConfig = Config.String("AUTH_PLATFORMS").pipe(
 );
 
 const EmailClaims = {
-  email: Schema.optional(Schema.String),
-  email_verified: Schema.optional(
-    Schema.Union([Schema.Boolean, Schema.Literals(["true", "false"])])
-  ),
-  hd: Schema.optional(Schema.String),
+  email: Schema.optional(Schema.Unknown),
+  email_verified: Schema.optional(Schema.Unknown),
+  hd: Schema.optional(Schema.Unknown),
 };
+
+const decodeText = Schema.decodeUnknownOption(Schema.String);
+
+export const claimText = (claim: PlatformClaims["hd"]) =>
+  Option.getOrUndefined(decodeText(claim));
 
 export const RawProfile = Schema.Struct({
   ...EmailClaims,
@@ -237,9 +240,11 @@ export const profileOf = (
   const verified =
     claims.email_verified === true || claims.email_verified === "true";
 
-  return platform.trustEmail && verified && claims.email !== undefined
+  const claimedEmail = claimText(claims.email);
+
+  return platform.trustEmail && verified && claimedEmail !== undefined
     ? Effect.succeed({
-        email: normalizeEmail(claims.email),
+        email: normalizeEmail(claimedEmail),
         emailVerified: true,
         name,
       })

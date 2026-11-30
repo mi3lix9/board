@@ -406,6 +406,43 @@ it.layer(live)("platform sign-in and tokens", (suite) => {
       })
   );
 
+  suite.effect.prop(
+    "odd email claims never stop a platform that does not trust emails",
+    {
+      email: Schema.Union([Schema.Null, Schema.Finite, Schema.Boolean]),
+      local: Local,
+      sub: Sub,
+      verified: Schema.Union([
+        Schema.Literals(["TRUE", "yes", ""]),
+        Schema.Null,
+        Schema.Finite,
+      ]),
+    },
+    ({ email, local, sub, verified }) =>
+      Effect.gen(function* oddClaims() {
+        const { jaicome } = yield* Platforms;
+
+        const viaToken = yield* principalOfToken(
+          yield* jaicome.mint({
+            email,
+            email_verified: verified,
+            hd: verified,
+            sub: `${sub}-odd`,
+          })
+        );
+
+        const login = yield* oidcLogin("jaicome", jaicome, {
+          email: `${local}@example.com`,
+          email_verified: verified,
+          hd: email,
+          sub: `${sub}-odd-oidc`,
+        });
+
+        expect(viaToken.kind).toBe("platform");
+        expect(login.cookie).toContain("session_token");
+      })
+  );
+
   suite.effect("a token from another platform's key does not pass", () =>
     Effect.gen(function* crossPlatform() {
       const { jaicome, netzero } = yield* Platforms;

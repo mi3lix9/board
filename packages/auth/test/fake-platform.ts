@@ -6,9 +6,9 @@ import { SignJWT, exportJWK, generateKeyPair } from "jose";
 import type { CryptoKey } from "jose";
 
 export interface Identity {
-  readonly email?: string;
-  readonly email_verified?: boolean;
-  readonly hd?: string;
+  readonly email?: Schema.Json;
+  readonly email_verified?: Schema.Json;
+  readonly hd?: Schema.Json;
   readonly name?: string;
   readonly preferred_username?: string;
   readonly sub: string;
