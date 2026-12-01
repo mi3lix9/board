@@ -24,4 +24,4 @@ COPY packages/sync/package.json packages/sync/package.json
 COPY packages/turbo-cache/package.json packages/turbo-cache/package.json
 RUN bun install --frozen-lockfile --ignore-scripts --production --filter @mighty-board/deploy
 COPY apps/deploy/src apps/deploy/src
-ENTRYPOINT ["bun", "/installer/apps/deploy/src/main.ts"]
+ENTRYPOINT ["bun", "--no-env-file", "/installer/apps/deploy/src/main.ts"]
