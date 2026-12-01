@@ -28,6 +28,7 @@ services:
       PORT: "4100"
       PUBLIC_URL: ${PUBLIC_URL:-http://127.0.0.1:4100}
       AUTH_INVITES:
+      AUTH_PLATFORMS:
       AUTH_SIGNUP:
       BOARD_GRANTS:
       BOARD_OWNERS:
