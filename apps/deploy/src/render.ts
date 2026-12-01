@@ -54,7 +54,7 @@ const ESCAPED_QUOTE = `${String.fromCodePoint(92)}u0027`;
 const singleQuoted = (value: string) =>
   `'${value.replaceAll("'", ESCAPED_QUOTE)}'`;
 
-export const authPlatforms = (answers: Answers, values: SecretValues) => {
+const authPlatforms = (answers: Answers, values: SecretValues) => {
   const clientId = values["google-client-id"];
   const clientSecret = values["google-client-secret"];
 

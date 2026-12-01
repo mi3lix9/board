@@ -67,6 +67,15 @@ const renderSecrets = (answers: Answers) =>
     );
   });
 
+const writeEnv = (patch: (existing: string) => Record<string, string>) =>
+  Effect.gen(function* writeEnvFile() {
+    const state = yield* State;
+    const envPath = state.path(".env");
+    const existing = Option.getOrElse(yield* state.read(envPath), () => "");
+
+    yield* state.write(envPath, mergeEnv(existing, patch(existing)), 0o600);
+  });
+
 const savedAnswersComplete = Effect.gen(function* loadComplete() {
   const state = yield* State;
   const resolution = resolveAnswers({}, yield* state.savedAnswers);
@@ -125,19 +134,13 @@ export const setup = (flags: SetupFlags) =>
 
       yield* state.saveAnswers(answers);
 
-      const envPath = state.path(".env");
-      const existing = Option.getOrElse(yield* state.read(envPath), () => "");
       const random = yield* SecureRandom.SecureRandom;
       const fresh = toHex(yield* random.randomBytes(32));
 
-      yield* state.write(
-        envPath,
-        mergeEnv(existing, {
-          ...renderEnv(answers),
-          AUTH_SECRET: chooseAuthSecret(existing, fresh),
-        }),
-        0o600
-      );
+      yield* writeEnv((existing) => ({
+        ...renderEnv(answers),
+        AUTH_SECRET: chooseAuthSecret(existing, fresh),
+      }));
 
       if (prompting) {
         yield* Effect.forEach(
@@ -190,15 +193,13 @@ export const secretSet = (rawName: string) =>
       yield* state.writeSecret(name, value);
 
       const resolution = resolveAnswers({}, yield* state.savedAnswers);
+      const rendered = Resolutions.$is("Complete")(resolution);
 
-      if (Resolutions.$is("Complete")(resolution)) {
+      if (rendered) {
         yield* renderSecrets(resolution.answers);
       }
 
-      return done({
-        name,
-        rendered: Resolutions.$is("Complete")(resolution),
-      });
+      return done({ name, rendered });
     })
   );
 
@@ -457,20 +458,12 @@ const toggleNightly = (enabled: boolean) =>
       "`docker compose --profile backup logs backup`"
     );
     yield* state.saveAnswers({ ...saved, nightlyBackups: enabled });
-
-    const envPath = state.path(".env");
-    const existing = Option.getOrElse(yield* state.read(envPath), () => "");
-
-    yield* state.write(
-      envPath,
-      mergeEnv(existing, {
-        COMPOSE_PROFILES: composeProfiles({
-          ...answers,
-          nightlyBackups: enabled,
-        }),
+    yield* writeEnv(() => ({
+      COMPOSE_PROFILES: composeProfiles({
+        ...answers,
+        nightlyBackups: enabled,
       }),
-      0o600
-    );
+    }));
 
     return done({ nightly: enabled });
   });

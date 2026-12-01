@@ -50,7 +50,7 @@ export const EnvelopeSchema = Schema.Struct({
   status: Schema.Literals(["done", "failed", "waiting"]),
 });
 
-export const toEnvelope = (command: string, outcome: Outcome) =>
+const toEnvelope = (command: string, outcome: Outcome) =>
   Outcomes.$match(outcome, {
     Done: ({ result }) => ({
       command,
