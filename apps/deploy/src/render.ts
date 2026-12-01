@@ -17,6 +17,18 @@ export const composeProfiles = (answers: Answers) =>
 const firstPersonOwns = (answers: Answers) =>
   answers.reach === "local" && !answers.google;
 
+const PROFILE_SERVICES = [
+  { profile: "domain", service: "caddy" },
+  { profile: "cloudflare", service: "cloudflared" },
+  { profile: "backup", service: "backup" },
+] as const;
+
+export const inactiveServices = (answers: Answers) => {
+  const active = composeProfiles(answers).split(",");
+
+  return PROFILE_SERVICES.filter(({ profile }) => !active.includes(profile));
+};
+
 export const renderEnv = (answers: Answers) => ({
   AUTH_SIGNUP: firstPersonOwns(answers) ? "open" : "closed",
   BOARD_DOMAIN: answers.reach === "local" ? "" : (answers.domain ?? ""),

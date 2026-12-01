@@ -4,6 +4,7 @@ import { Schema } from "effect";
 import type { Answers } from "../src/model.js";
 import {
   composeProfiles,
+  inactiveServices,
   missingSecrets,
   publicUrl,
   renderEnv,
@@ -145,5 +146,21 @@ it.prop(
         ...(reach === "cloudflare" ? ["cloudflare-tunnel-token"] : []),
       ].toSorted()
     );
+  }
+);
+
+it.prop(
+  "setup removes exactly the profile services the answers do not use",
+  { admin: Admin, domain: Host, nightly: Schema.Boolean, reach: Reach },
+  ({ admin, domain, nightly, reach }) => {
+    const removed = inactiveServices(
+      answersFor(reach, domain, admin, { nightlyBackups: nightly })
+    ).map(({ service }) => service);
+
+    expect(removed.includes("caddy")).toBe(reach !== "domain");
+    expect(removed.includes("cloudflared")).toBe(reach !== "cloudflare");
+    expect(removed.includes("backup")).toBe(!nightly);
+    expect(removed).not.toContain("server");
+    expect(removed).not.toContain("postgres");
   }
 );

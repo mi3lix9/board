@@ -2,7 +2,7 @@ import { DateTime, Effect, Option } from "effect";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 
 import { Resolutions, resolveAnswers } from "./answers.js";
-import { bringUp, compose, services } from "./compose.js";
+import { bringUp, compose, removeInactive, services } from "./compose.js";
 import {
   backupFileName,
   check,
@@ -21,6 +21,7 @@ import {
 } from "./prompts.js";
 import {
   composeProfiles,
+  inactiveServices,
   missingSecrets,
   publicUrl,
   renderEnv,
@@ -160,6 +161,7 @@ export const setup = (flags: SetupFlags) =>
       }
 
       yield* renderSecrets(answers);
+      yield* removeInactive(inactiveServices(answers));
       yield* bringUp(true);
 
       const url = publicUrl(answers);

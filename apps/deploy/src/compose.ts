@@ -96,6 +96,22 @@ export const assertServerHealthy = Effect.gen(function* checkServer() {
   });
 });
 
+export const removeInactive = (
+  inactive: readonly { readonly profile: string; readonly service: string }[]
+) =>
+  inactive.length === 0
+    ? Effect.void
+    : compose(
+        [
+          ...inactive.flatMap(({ profile }) => ["--profile", profile]),
+          "rm",
+          "-sf",
+          ...inactive.map(({ service }) => service),
+        ],
+        "Removing services the chosen reach no longer uses",
+        "`docker compose ps`"
+      ).pipe(Effect.asVoid);
+
 export const bringUp = (build: boolean) =>
   compose(
     [
