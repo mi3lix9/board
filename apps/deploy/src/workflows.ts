@@ -277,6 +277,20 @@ const portChecks = (reach: Answers["reach"]) =>
     );
   });
 
+const dnsCheck = (reach: Answers["reach"], domain: string) =>
+  resolves(domain).pipe(
+    Effect.map((found) =>
+      check(
+        `dns ${domain}`,
+        found,
+        found ? "the domain resolves" : "the domain does not resolve",
+        reach === "cloudflare"
+          ? `add the public hostname \`${domain}\` to the Cloudflare tunnel, which creates its DNS record`
+          : `point an A record for \`${domain}\` at this host's public address`
+      )
+    )
+  );
+
 const answerChecks = (answers: Answers) =>
   Effect.gen(function* runAnswerChecks() {
     const state = yield* State;
@@ -285,14 +299,7 @@ const answerChecks = (answers: Answers) =>
     const dns =
       answers.domain === undefined
         ? []
-        : [
-            check(
-              `dns ${answers.domain}`,
-              yield* resolves(answers.domain),
-              "the domain resolves",
-              `point an A or CNAME record for ${answers.domain} at this host`
-            ),
-          ];
+        : [yield* dnsCheck(answers.reach, answers.domain)];
 
     return [
       ...(yield* portChecks(answers.reach)),
