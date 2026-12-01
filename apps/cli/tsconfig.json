@@ -1,13 +1,14 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    "allowImportingTsExtensions": true,
     "plugins": [
       {
         "name": "@effect/language-service",
         "allowedUnstableApis": [
-          "@effect/platform-node/NodeHttpServer",
-          "@effect/platform-node/NodeRuntime",
-          "@effect/platform-node/NodeServices",
+          "@effect/platform-bun/BunHttpServer",
+          "@effect/platform-bun/BunRuntime",
+          "@effect/platform-bun/BunServices",
           "@effect/vitest",
           "effect/FileSystem",
           "effect/Path",

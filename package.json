@@ -1,63 +1,55 @@
 {
-  "name": "rat-stack",
+  "name": "mighty-board",
   "version": "0.1.0",
   "private": true,
-  "description": "Agentic TypeScript scaffold: Effect 4, XState 6 with @xstate/effect, Alchemy infra, varlock config, and a lint/typecheck fence that makes cheating uncomfortable.",
+  "description": "Self-hosted agent board: Effect 4, Alchemy infra, Bun runtime, and a lint/typecheck fence, cloned from rat-stack.",
   "license": "MIT",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "type": "module",
   "scripts": {
-    "dev": "pnpm --filter @rat-stack/web dev",
-    "acceptance:cold-clone": "bash scripts/acceptance-cold-clone.sh",
-    "alchemy": "pnpm --filter @rat-stack/infra exec alchemy",
+    "postinstall": "tsc -p node_modules/alchemy-turbo-cache/tsconfig.build.json",
+    "alchemy": "bun run --cwd apps/infra alchemy",
     "build": "turbo run build",
-    "bump:checkers": "node scripts/bump-checkers.ts",
-    "check": "pnpm run lockfile:check && varlock load && turbo run typecheck typecheck-scripts test:turbo-summary check:turbo-inputs check:landmines --summarize && ultracite check && oxfmt --check .",
-    "check:landmines": "node packages/core/scripts/check-landmines.ts",
+    "check": "bun run lockfile:check && varlock load && turbo run typecheck typecheck-scripts test:turbo-summary check:turbo-inputs check:landmines --summarize && ultracite check && oxfmt --check .",
+    "check:landmines": "bun packages/fence/scripts/check-landmines.ts",
     "check:turbo-inputs": "node --test scripts/turbo-inputs.test.ts && node scripts/turbo-inputs.ts",
-    "cli": "turbo run build --filter=@rat-stack/cli && node apps/cli/dist/cli.js",
+    "cli": "turbo run build --filter=@mighty-board/cli && bun apps/cli/dist/cli.js",
     "env:check": "varlock load",
     "fix": "ultracite fix && oxfmt .",
     "lint": "ultracite check && oxfmt --check .",
-    "lockfile:check": "pnpm --config.optimistic-repeat-install=false install --frozen-lockfile --offline --lockfile-only --ignore-scripts",
-    "mischief:smoke": "pnpm site:smoke",
-    "site:smoke": "bash apps/site/scripts/smoke.sh",
+    "lockfile:check": "bun install --frozen-lockfile --ignore-scripts --dry-run",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
-    "deploy:plan": "node scripts/deploy-build.ts && APP_ENV=production pnpm exec varlock run -- sh -c 'cd apps/infra && exec node --import ./node_modules/alchemy/bin/register-oxc.js ../../packages/deploy/dist/cli.js \"$@\"' deploy deployPlan",
-    "deploy:prod": "node scripts/deploy-build.ts && APP_ENV=production pnpm exec varlock run -- sh -c 'cd apps/infra && exec node --import ./node_modules/alchemy/bin/register-oxc.js ../../packages/deploy/dist/cli.js \"$@\"' deploy deployProd",
-    "deploy:preview": "bash scripts/deploy-preview.sh deploy",
-    "deploy:preview:destroy": "bash scripts/deploy-preview.sh destroy",
-    "deploy:rollback": "node scripts/deploy-build.ts && APP_ENV=production pnpm exec varlock run -- sh -c 'cd apps/infra && exec node --import ./node_modules/alchemy/bin/register-oxc.js ../../packages/deploy/dist/cli.js \"$@\"' deploy deployRollback",
-    "state:copy": "node scripts/deploy-build.ts && APP_ENV=production pnpm exec varlock run -- sh -c 'cd apps/infra && exec node --import ./node_modules/alchemy/bin/register-oxc.js ../../packages/deploy/dist/cli.js \"$@\"' deploy stateCopy",
-    "infra:deploy": "pnpm --filter @rat-stack/infra deploy",
-    "infra:destroy": "pnpm --filter @rat-stack/infra destroy",
-    "infra:dev": "pnpm --filter @rat-stack/infra dev",
-    "infra:plan": "pnpm --filter @rat-stack/infra plan",
+    "infra:deploy": "bun run --cwd apps/infra deploy",
+    "infra:destroy": "bun run --cwd apps/infra destroy",
+    "infra:plan": "bun run --cwd apps/infra plan",
+    "plan:docker": "bun run --cwd apps/infra plan:docker",
+    "plan:cloudflare": "bun run --cwd apps/infra plan:cloudflare",
+    "deploy:docker": "bun run --cwd apps/infra deploy:docker",
+    "deploy:cloudflare": "bun run --cwd apps/infra deploy:cloudflare",
     "prepare": "effect-tsgo patch && if git rev-parse --git-dir >/dev/null 2>&1; then lefthook install; fi",
-    "turbo-cache:token": "pnpm --filter @rat-stack/turbo-cache exec alchemy-turbo-cache-token --stack RatStack --state-store alchemy-state-store-ratstack-state-store --prefix TurboCache --teams rat-stack",
-    "git-snapshot": "node apps/site/scripts/generate-content.ts --git-snapshot && oxfmt .brain/data/git-snapshot.json",
-    "sources:fetch": "node apps/site/scripts/fetch-code-sources.ts",
-    "test": "pnpm test:security-audit && turbo run test",
+    "turbo-cache:token": "bun run --cwd packages/turbo-cache alchemy-turbo-cache-token --stack MightyBoard --state-store alchemy-state-store-mighty-board-state-store --prefix TurboCache --teams mighty-board",
+    "test": "bun run test:security-audit && turbo run test",
     "test:security-audit": "node --test skills/security-audit/*.test.cjs",
-    "test:turbo-summary": "node --test scripts/turbo-summary.test.ts",
-    "turbo:summary": "node scripts/turbo-summary-report.ts",
+    "test:turbo-summary": "bun test scripts/turbo-summary.test.ts",
+    "turbo:summary": "bun scripts/turbo-summary-report.ts",
     "typecheck": "turbo run typecheck typecheck-scripts",
     "typecheck:tsc": "turbo run typecheck:tsc typecheck:tsc-scripts",
     "typecheck:tsc-scripts": "tsc --noEmit -p tsconfig.json",
     "typecheck:fast": "turbo run typecheck:fast typecheck:fast-scripts",
     "typecheck:fast-scripts": "tsrs --noEmit -p tsconfig.json",
-    "typecheck:parity": "pnpm --filter @rat-stack/core typecheck:parity",
+    "typecheck:parity": "bun run --cwd packages/fence typecheck:parity",
     "typecheck-scripts": "effect-tsrs diagnostics --project tsconfig.json --strict --type-check",
     "vendor:agent-sources": "./scripts/vendor-agent-sources.sh",
-    "tokenmaxx:sync": "node scripts/tokenmaxx-sync.ts",
-    "cafe:import": "node scripts/cafe-import.ts",
-    "content:migrate": "node apps/site/scripts/migrate-content.ts",
-    "find-peers": "node scripts/find-peers.ts"
+    "dev": "turbo run build --filter=@mighty-board/server... --filter=@mighty-board/web && MIGHTY_BOARD_DEV=1 bun apps/server/src/main.ts"
   },
   "devDependencies": {
     "@earendil-works/pi-coding-agent": "1.5.2",
+    "@effect/platform-bun": "4.1.4",
     "@effect/tsgo": "0.69.0",
-    "@foldkit/oxlint-plugin": "0.15.4",
     "@oxlint/plugins": "1.93.0",
     "@types/node": "24.19.2",
     "@yielded/effect-tsrs": "0.2.3",
@@ -66,7 +58,6 @@
     "oxfmt": "0.78.0",
     "oxlint": "1.93.0",
     "oxlint-tsgolint": "7.0.2007",
-    "portless": "0.17.0",
     "tsrs": "0.25.0-ts7.1.0-beta",
     "turbo": "2.11.11",
     "typescript": "7.0.2",
@@ -74,21 +65,21 @@
     "varlock": "1.25.0",
     "vitest": "5.1.0"
   },
-  "devEngines": {
-    "packageManager": {
-      "name": "pnpm",
-      "version": "11.3.0",
-      "onFail": "warn"
-    },
-    "runtime": {
-      "name": "node",
-      "version": ">=24.18.0",
-      "onFail": "warn"
-    }
+  "overrides": {
+    "kysely": "0.29.9"
   },
   "engines": {
-    "node": ">=24.18.0",
-    "pnpm": ">=11.1.2"
+    "bun": ">=1.4.4",
+    "node": ">=24.18.0"
   },
-  "packageManager": "pnpm@11.3.0"
+  "packageManager": "bun@1.4.4",
+  "trustedDependencies": [
+    "@google/genai",
+    "esbuild",
+    "lefthook",
+    "msgpackr-extract",
+    "protobufjs",
+    "workerd",
+    "@effect/tsgo"
+  ]
 }

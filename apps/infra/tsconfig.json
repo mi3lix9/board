@@ -5,7 +5,8 @@
       {
         "name": "@effect/language-service",
         "allowedUnstableApis": [
-          "@effect/platform-node/NodeServices",
+          "@effect/platform-bun/BunRuntime",
+          "@effect/platform-bun/BunServices",
           "@effect/vitest",
           "effect/Arbitrary",
           "effect/FileSystem",
@@ -46,8 +47,8 @@
   },
   "include": [
     "alchemy.run.ts",
-    "alchemy.preview.ts",
     "src/**/*.ts",
+    "targets/**/*.ts",
     "test/**/*.ts"
   ]
 }

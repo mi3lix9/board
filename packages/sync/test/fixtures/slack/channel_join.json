@@ -1,0 +1,15 @@
+{
+  "token": "fixture",
+  "team_id": "T0001",
+  "api_app_id": "A0001",
+  "type": "event_callback",
+  "event_id": "Ev009",
+  "event_time": 1727000000,
+  "event": {
+    "type": "message",
+    "subtype": "channel_join",
+    "channel": "C0123",
+    "user": "U333",
+    "ts": "1727000070.000900"
+  }
+}

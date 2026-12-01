@@ -1,0 +1,87 @@
+:root {
+  color-scheme: light;
+  --page: #ffffff;
+  --ink: #1e1e2e;
+  --surface: #eff1f5;
+  --surface-2: #e6e9ef;
+  --rule: #ccd0da;
+  --rule-strong: #6c6f85;
+  --text-muted: #5c5f77;
+  --accent: #ff1493;
+  --accent-text: #c8006e;
+  --focus: #ff1493;
+  --st-ready: #1d6b36;
+  --st-ready-bg: #e3f3e8;
+  --st-claimed: #1f56b0;
+  --st-claimed-bg: #e2ebfa;
+  --st-blocked: #7a4f00;
+  --st-blocked-bg: #fdf0d2;
+  --st-blocked-edge: #df8e1d;
+  --st-failed: #a4231b;
+  --st-failed-bg: #fbe4e2;
+  --st-failed-edge: #c62828;
+  --st-waiting: #5c5f77;
+  --st-waiting-bg: #eceef3;
+  --st-done: #5c5f77;
+  --live: #1d6b36;
+  --shadow-color: #1e1e2e;
+  --font:
+    "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, "DejaVu Sans Mono",
+    monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #181825;
+    --ink: #cdd6f4;
+    --surface: #1e1e2e;
+    --surface-2: #26263a;
+    --rule: #45475a;
+    --rule-strong: #9399b2;
+    --text-muted: #a6adc8;
+    --accent-text: #ff69b4;
+    --st-ready: #a6e3a1;
+    --st-ready-bg: #1f3326;
+    --st-claimed: #89b4fa;
+    --st-claimed-bg: #1e2a44;
+    --st-blocked: #f9e2af;
+    --st-blocked-bg: #3a3020;
+    --st-blocked-edge: #f9b44a;
+    --st-failed: #ffab9e;
+    --st-failed-bg: #3d2224;
+    --st-failed-edge: #f2665a;
+    --st-waiting: #a6adc8;
+    --st-waiting-bg: #26263a;
+    --st-done: #a6adc8;
+    --live: #a6e3a1;
+    --shadow-color: #000000;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #181825;
+  --ink: #cdd6f4;
+  --surface: #1e1e2e;
+  --surface-2: #26263a;
+  --rule: #45475a;
+  --rule-strong: #9399b2;
+  --text-muted: #a6adc8;
+  --accent-text: #ff69b4;
+  --st-ready: #a6e3a1;
+  --st-ready-bg: #1f3326;
+  --st-claimed: #89b4fa;
+  --st-claimed-bg: #1e2a44;
+  --st-blocked: #f9e2af;
+  --st-blocked-bg: #3a3020;
+  --st-blocked-edge: #f9b44a;
+  --st-failed: #ffab9e;
+  --st-failed-bg: #3d2224;
+  --st-failed-edge: #f2665a;
+  --st-waiting: #a6adc8;
+  --st-waiting-bg: #26263a;
+  --st-done: #a6adc8;
+  --live: #a6e3a1;
+  --shadow-color: #000000;
+}

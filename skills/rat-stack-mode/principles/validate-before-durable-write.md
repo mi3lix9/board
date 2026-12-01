@@ -6,6 +6,6 @@ Decode input before issuing the durable write. Decode returned rows separately, 
 
 **Why:** Every later reader inherits invalid durable data.
 
-**Example:** `packages/database/src/run-log.ts` decodes record input before generating its row; `store.ts` decodes storage output.
+**Example:** The board contracts in `packages/board/src/contracts.ts` are Effect schemas that decode every operation's input before the engine appends an event.
 
-**Held by:** `RecordRunInputSchema`; `InvalidDatabaseInput`; `packages/database/test/run-log.test.ts`; `add-a-store`, step 3.
+**Held by:** The contract schemas; review for storage output decoding.

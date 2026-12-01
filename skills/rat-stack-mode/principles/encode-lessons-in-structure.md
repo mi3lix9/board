@@ -8,6 +8,6 @@ Move recurring corrections into types, lint, tests, or scripts. Choose the stron
 
 **Example:** `scripts/oxlint-plugin-no-comments.ts` and its fixture tests turn the no-comments rule into a failing check.
 
-**Held by:** `no-comments/no-comments`; `packages/core/test/no-comments-rule.test.ts`; `gardener`, step 4.
+**Held by:** `no-comments/no-comments`; `packages/fence/test/no-comments-rule.test.ts`; `gardener`, step 4.
 
 **Prior art:** Adapted from pstack's `principle-encode-lessons-in-structure` by Lauren Tan (MIT, `skills/rat-stack-mode/LICENSE-pstack`).

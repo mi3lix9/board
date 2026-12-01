@@ -12,6 +12,6 @@ Construct every waiting primitive inside the Effect or Layer body that owns it, 
 
 **Incident:** drovr, 2026-10-23 (cars #2344 and #2348). Cross-request waiters in a Worker isolate made another caller hang or receive a 503.
 
-**Held by:** `rat-stack-patterns/shared-waiters` in `scripts/oxlint-plugin-patterns.ts`. `packages/core/test/patterns-rule.test.ts` has one rejecting and one allowed fixture per constructor, for every family checked against the Effect 4.0.0 declarations. Each new family's fixture failed before its map entry existed. PubSub's `makeAtomicBounded` and `makeAtomicUnbounded` stay out of the rule: they return a buffer with no waiters.
+**Held by:** `rat-stack-patterns/shared-waiters` in `scripts/oxlint-plugin-patterns.ts`. `packages/fence/test/patterns-rule.test.ts` has one rejecting and one allowed fixture per constructor, for every family checked against the Effect 4.0.0 declarations. Each new family's fixture failed before its map entry existed. PubSub's `makeAtomicBounded` and `makeAtomicUnbounded` stay out of the rule: they return a buffer with no waiters.
 
 **Read more:** Switchboard's recs-v0 durability review. drovr-mode A7 and A8.

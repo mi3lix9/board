@@ -28,9 +28,9 @@ import type {
   OutputOf,
   PathParamNames,
   PlainSchema,
+  RequirementsOf,
 } from "./contract.js";
 import { inputJsonSchemaOf } from "./input-json-schema.js";
-import type { RequirementsOf } from "./to-toolkit.js";
 import { wireFailureSchema } from "./wire-failure.js";
 
 export const GROUP = "capabilities";
@@ -396,7 +396,7 @@ const provideMiddleware = (
   index: number
 ): HostMiddleware => {
   const key = HttpApiMiddleware.Service<HostMiddleware>()(
-    `@rat-stack/capability/${id}/provide/${String(index)}`,
+    `@mighty-board/capability/${id}/provide/${String(index)}`,
     { error: hook.failure }
   );
 
@@ -426,7 +426,7 @@ const refusalMiddleware = (
   ) => Effect.Effect<HttpServerResponse.HttpServerResponse>
 ): HostMiddleware => {
   const key = HttpApiMiddleware.Service<HostMiddleware>()(
-    `@rat-stack/capability/${id}/decode-refusal`
+    `@mighty-board/capability/${id}/decode-refusal`
   );
 
   const layer = HttpApiMiddleware.layerSchemaErrorTransform(key, (refusal) =>

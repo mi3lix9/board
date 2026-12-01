@@ -94,9 +94,7 @@ const compilerTask = (task: Task) =>
   task.command
     .split(/&&|;/u)
     .some((command) =>
-      /^(?:pnpm(?:\s+exec)?\s+)?(?:tsc|tsrs|effect-tsrs)(?:\s|$)/u.test(
-        command.trim()
-      )
+      /^(?:bunx\s+)?(?:tsc|tsrs|effect-tsrs)(?:\s|$)/u.test(command.trim())
     );
 
 const configFile = (root: string, task: Task) =>
@@ -431,7 +429,7 @@ const moduleResolver = (root: string) => {
     if (/^[a-z]+:/iu.test(specifier)) {
       return {
         files: [],
-        unresolved: !["node:", "cloudflare:"].some((prefix) =>
+        unresolved: !["node:", "bun:", "cloudflare:"].some((prefix) =>
           specifier.startsWith(prefix)
         ),
         configs: [],
@@ -1275,9 +1273,8 @@ if (
   const root = process.cwd();
 
   const json = execFileSync(
-    "pnpm",
+    "bunx",
     [
-      "exec",
       "turbo",
       "run",
       "check",

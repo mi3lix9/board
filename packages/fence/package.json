@@ -1,0 +1,26 @@
+{
+  "name": "@mighty-board/fence",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "effect-tsrs diagnostics --project tsconfig.json --strict --type-check",
+    "typecheck:tsc": "tsc --noEmit -p tsconfig.json",
+    "typecheck:fast": "tsrs --noEmit -p tsconfig.json",
+    "typecheck:parity": "bunx --bun vitest run --config vitest.parity.config.ts",
+    "test": "bunx --bun vitest run --exclude test/anti-slop-fork-rules.test.ts --exclude test/landmines.test.ts && bunx vitest run test/anti-slop-fork-rules.test.ts test/landmines.test.ts",
+    "check": "bun run typecheck"
+  },
+  "dependencies": {
+    "@effect/platform-bun": "4.1.4",
+    "@xstate/effect": "1.0.0-beta.2",
+    "effect": "4.1.4",
+    "xstate": "6.0.0-beta.3"
+  },
+  "devDependencies": {
+    "@effect/vitest": "4.1.4",
+    "@types/node": "24.19.2",
+    "typescript": "7.0.2",
+    "vitest": "5.1.0"
+  }
+}

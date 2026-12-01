@@ -6,6 +6,6 @@ Name the key, index, row budget, and pagination rule for each read. A result LIM
 
 **Why:** A small answer can still require a costly full-table scan.
 
-**Example:** `ListRecentRunsInputSchema` limits results to 1–100; `run-log-vendor.ts` filters by person and orders by time and id.
+**Example:** `board_wait` long-polls for at most 25 s, and event feeds page by cursor.
 
-**Held by:** `ListRecentRunsInputSchema`; `packages/database/test/run-log.test.ts`; `add-a-store`, step 4. Query-plan budgets: review.
+**Held by:** Review, including query-plan budgets.

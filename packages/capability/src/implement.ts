@@ -1,8 +1,6 @@
 import { Data, Effect } from "effect";
 
 import { Approval } from "./approval.js";
-import { CallWatch } from "./call-watch.js";
-import type { Around } from "./call-watch.js";
 import type {
   AnyCapability,
   AnyContract,
@@ -30,20 +28,14 @@ export const implement = <
   >
 ): Capability<ContractType, Requirements> => {
   const implementationHandler = (input: never) =>
-    Effect.gen(function* callWithWatch() {
-      const watch = yield* CallWatch;
+    contract.needsApproval
+      ? Effect.gen(function* approvedHandler() {
+          const approval = yield* Approval;
+          yield* approval.approve(contract.name, input);
 
-      const run = contract.needsApproval
-        ? Effect.gen(function* approvedHandler() {
-            const approval = yield* Approval;
-            yield* approval.approve(contract.name, input);
-
-            return yield* handler(input);
-          })
-        : handler(input);
-
-      return yield* watch.around(contract, input, run);
-    });
+          return yield* handler(input);
+        })
+      : handler(input);
 
   const capability = new CapabilityRecord({
     contract,
@@ -54,34 +46,3 @@ export const implement = <
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/no-chained-type-assertions -- The heterogeneous record erases its handler channels until the public generic type is restored.
   return capability as unknown as Capability<ContractType, Requirements>;
 };
-
-export type { Around } from "./call-watch.js";
-
-export function aroundHandlers<const Caps extends readonly AnyCapability[]>(
-  capabilities: Caps,
-  around: Around
-): Caps;
-export function aroundHandlers<
-  ContractType extends AnyContract,
-  Requirements,
-  ExtraRequirements = never,
->(
-  capabilities: readonly [Capability<ContractType, Requirements>],
-  around: Around<ContractFailureOf<ContractType>["Type"], ExtraRequirements>
-): readonly [Capability<ContractType, Requirements | ExtraRequirements>];
-export function aroundHandlers(
-  capabilities: readonly AnyCapability[],
-  around: Around<unknown, unknown>
-): readonly AnyCapability[] {
-  const wrapped = capabilities.map(
-    ({ contract, handler }) =>
-      new CapabilityRecord({
-        contract,
-        handler: (input: never) =>
-          // @effect-diagnostics-next-line anyUnknownInErrorContext:off -- The erased handler of a heterogeneous list; `Around` preserves whatever channels it has.
-          around(contract, input, handler(input)),
-      })
-  );
-
-  return wrapped;
-}

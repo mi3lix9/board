@@ -1,0 +1,1299 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Board: Line Status</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --page: #ffffff;
+        --ink: #1e1e2e;
+        --surface: #eff1f5;
+        --surface-2: #e6e9ef;
+        --rule: #ccd0da;
+        --rule-strong: #6c6f85;
+        --text-muted: #5c5f77;
+        --accent: #ff1493;
+        --accent-text: #c8006e;
+        --focus: #ff1493;
+        --st-ready: #1d6b36;
+        --st-ready-bg: #e3f3e8;
+        --st-claimed: #1f56b0;
+        --st-claimed-bg: #e2ebfa;
+        --st-blocked: #7a4f00;
+        --st-blocked-bg: #fdf0d2;
+        --st-blocked-edge: #df8e1d;
+        --st-failed: #a4231b;
+        --st-failed-bg: #fbe4e2;
+        --st-failed-edge: #c62828;
+        --st-waiting: #5c5f77;
+        --st-waiting-bg: #eceef3;
+        --st-done: #5c5f77;
+        --live: #1d6b36;
+        --font:
+          "JetBrains Mono", "SFMono-Regular", Menlo, Consolas,
+          "DejaVu Sans Mono", monospace;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          color-scheme: dark;
+          --page: #181825;
+          --ink: #cdd6f4;
+          --surface: #1e1e2e;
+          --surface-2: #26263a;
+          --rule: #45475a;
+          --rule-strong: #9399b2;
+          --text-muted: #a6adc8;
+          --accent-text: #ff69b4;
+          --st-ready: #a6e3a1;
+          --st-ready-bg: #1f3326;
+          --st-claimed: #89b4fa;
+          --st-claimed-bg: #1e2a44;
+          --st-blocked: #f9e2af;
+          --st-blocked-bg: #3a3020;
+          --st-blocked-edge: #f9b44a;
+          --st-failed: #ffab9e;
+          --st-failed-bg: #3d2224;
+          --st-failed-edge: #f2665a;
+          --st-waiting: #a6adc8;
+          --st-waiting-bg: #26263a;
+          --st-done: #a6adc8;
+          --live: #a6e3a1;
+        }
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --page: #181825;
+        --ink: #cdd6f4;
+        --surface: #1e1e2e;
+        --surface-2: #26263a;
+        --rule: #45475a;
+        --rule-strong: #9399b2;
+        --text-muted: #a6adc8;
+        --accent-text: #ff69b4;
+        --st-ready: #a6e3a1;
+        --st-ready-bg: #1f3326;
+        --st-claimed: #89b4fa;
+        --st-claimed-bg: #1e2a44;
+        --st-blocked: #f9e2af;
+        --st-blocked-bg: #3a3020;
+        --st-blocked-edge: #f9b44a;
+        --st-failed: #ffab9e;
+        --st-failed-bg: #3d2224;
+        --st-failed-edge: #f2665a;
+        --st-waiting: #a6adc8;
+        --st-waiting-bg: #26263a;
+        --st-done: #a6adc8;
+        --live: #a6e3a1;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        background: var(--page);
+        color: var(--ink);
+        font: 13px/1.5 var(--font);
+      }
+      button {
+        font: inherit;
+        color: inherit;
+      }
+      :focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 2px;
+      }
+      .muted {
+        color: var(--text-muted);
+      }
+      .app {
+        display: grid;
+        grid-template-columns: 264px 1fr 440px;
+        height: 100vh;
+        min-height: 820px;
+      }
+
+      .app > * {
+        min-height: 0;
+        overflow: hidden;
+      }
+      .thread,
+      .scroll {
+        overflow: auto;
+      }
+      /* ---------- left rail: channels as lines ---------- */
+      .rail {
+        border-right: 1px solid var(--rule);
+        display: flex;
+        flex-direction: column;
+        background: var(--surface);
+      }
+      .brand {
+        padding: 14px 16px 12px;
+        border-bottom: 1px solid var(--rule);
+      }
+      .brand b {
+        display: block;
+        font-size: 14px;
+      }
+      .brand span {
+        color: var(--text-muted);
+        font-size: 12px;
+      }
+      .nav {
+        padding: 10px 8px 4px;
+        display: grid;
+        gap: 2px;
+      }
+      .nav a {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 6px 10px;
+        border-radius: 4px;
+        color: inherit;
+        text-decoration: none;
+      }
+      .nav a.current {
+        background: var(--page);
+      }
+      .nav a.needs {
+        border-left: 3px solid var(--accent);
+        padding-left: 7px;
+        font-weight: 700;
+      }
+      .count {
+        font-variant-numeric: tabular-nums;
+        min-width: 20px;
+        text-align: right;
+      }
+      .rail h2 {
+        font-size: 11px;
+        font-weight: 400;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        margin: 14px 18px 6px;
+        display: flex;
+        justify-content: space-between;
+      }
+      .lines {
+        list-style: none;
+        margin: 0;
+        padding: 0 8px;
+        display: grid;
+        gap: 3px;
+      }
+      .line {
+        display: grid;
+        grid-template-columns: 4px 1fr;
+        gap: 0 10px;
+        padding: 6px 8px 6px 0;
+        border-radius: 4px;
+        background: var(--page);
+      }
+      .line .stripe {
+        border-radius: 2px;
+        grid-row: span 2;
+      }
+      .line .name {
+        font-weight: 700;
+      }
+      .line .status {
+        font-size: 12px;
+      }
+      .s-blocked .stripe {
+        background: var(--st-blocked-edge);
+      }
+      .s-blocked .status {
+        color: var(--st-blocked);
+      }
+      .s-failed .stripe {
+        background: var(--st-failed-edge);
+      }
+      .s-failed .status {
+        color: var(--st-failed);
+      }
+      .s-claimed .stripe {
+        background: var(--st-claimed);
+      }
+      .s-claimed .status {
+        color: var(--st-claimed);
+      }
+      .s-ready .stripe {
+        background: var(--st-ready);
+      }
+      .s-ready .status {
+        color: var(--st-ready);
+      }
+      .good {
+        margin: 6px 16px 0 18px;
+        color: var(--text-muted);
+        font-size: 12px;
+      }
+      .good button {
+        background: none;
+        border: 0;
+        padding: 0;
+        text-decoration: underline;
+        cursor: pointer;
+        color: var(--text-muted);
+      }
+      .presence {
+        margin-top: auto;
+        border-top: 1px solid var(--rule);
+        padding: 10px 14px 14px;
+      }
+      .presence ul {
+        list-style: none;
+        margin: 6px 0 0;
+        padding: 0;
+        display: grid;
+        gap: 5px;
+      }
+      .presence li {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+      }
+      .presence .surf {
+        margin-left: auto;
+        color: var(--text-muted);
+      }
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--live);
+        display: inline-block;
+      }
+      .dot.idle {
+        background: transparent;
+        border: 1.5px solid var(--text-muted);
+      }
+
+      /* ---------- avatars: person round, agent square with owner badge ---------- */
+      .av {
+        width: 26px;
+        height: 26px;
+        display: inline-grid;
+        place-items: center;
+        font-weight: 700;
+        font-size: 12px;
+        flex: none;
+        position: relative;
+        background: var(--surface-2);
+        color: var(--ink);
+        border: 1px solid var(--rule);
+      }
+      .av.person {
+        border-radius: 50%;
+      }
+      .av.agent {
+        border-radius: 5px;
+        background: var(--ink);
+        color: var(--page);
+        border-color: var(--ink);
+      }
+      .av.agent i {
+        position: absolute;
+        right: -5px;
+        bottom: -5px;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: var(--surface-2);
+        color: var(--ink);
+        border: 1.5px solid var(--page);
+        font-style: normal;
+        font-size: 8px;
+        display: grid;
+        place-items: center;
+      }
+      .av.platform {
+        border-radius: 50%;
+        border-style: dashed;
+      }
+      .av.sm {
+        width: 18px;
+        height: 18px;
+        font-size: 10px;
+      }
+      .av.sm.agent i {
+        width: 10px;
+        height: 10px;
+        font-size: 6px;
+        right: -4px;
+        bottom: -4px;
+      }
+      .who {
+        font-weight: 700;
+      }
+      .who .via {
+        font-weight: 400;
+        color: var(--text-muted);
+      }
+
+      /* ---------- centre ---------- */
+      .main {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 22px;
+        border-bottom: 1px solid var(--rule);
+      }
+      .bar h1 {
+        font-size: 14px;
+        margin: 0;
+        white-space: nowrap;
+      }
+      .bar > * {
+        white-space: nowrap;
+      }
+      .bar .desc {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
+      }
+      .bar .live {
+        margin-left: auto;
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        color: var(--live);
+      }
+      .bar .kbd {
+        color: var(--text-muted);
+        font-size: 12px;
+      }
+      kbd {
+        font: inherit;
+        font-size: 11px;
+        border: 1px solid var(--rule);
+        border-bottom-width: 2px;
+        border-radius: 3px;
+        padding: 0 4px;
+        color: var(--text-muted);
+      }
+      .kpis {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        border-bottom: 1px solid var(--rule);
+      }
+      .kpi {
+        padding: 12px 18px;
+        border-right: 1px solid var(--rule);
+      }
+      .kpi:last-child {
+        border-right: 0;
+      }
+      .kpi small {
+        display: block;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        font-size: 10px;
+      }
+      .kpi b {
+        font-size: 24px;
+        font-variant-numeric: tabular-nums;
+      }
+      .kpi .sub {
+        display: block;
+        font-size: 12px;
+        color: var(--text-muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .kpi .glyph {
+        margin-right: 6px;
+      }
+      .scroll {
+        overflow: auto;
+        padding: 16px 22px 22px;
+        flex: 1;
+      }
+      .sect {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        margin: 2px 0 8px;
+        font-size: 11px;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+      .sect::after {
+        content: "";
+        flex: 1;
+        border-top: 1px solid var(--rule);
+      }
+      .needs-list {
+        display: grid;
+        gap: 8px;
+        margin-bottom: 20px;
+      }
+      .card {
+        display: grid;
+        grid-template-columns: 4px 28px 1fr auto;
+        gap: 0 12px;
+        align-items: start;
+        border: 1px solid var(--rule);
+        border-radius: 6px;
+        padding: 10px 12px 10px 0;
+        background: var(--page);
+      }
+      .card .edge {
+        align-self: stretch;
+        border-radius: 6px 0 0 6px;
+        margin: -10px 0;
+      }
+      .card .ico {
+        font-size: 16px;
+        line-height: 22px;
+        text-align: center;
+      }
+      .card .t {
+        font-weight: 700;
+      }
+      .card .why {
+        margin-top: 2px;
+      }
+      .card .meta {
+        color: var(--text-muted);
+        font-size: 12px;
+        margin-top: 4px;
+      }
+      .card .acts {
+        display: flex;
+        gap: 6px;
+        align-self: center;
+      }
+      .btn {
+        border: 1px solid var(--rule-strong);
+        background: var(--page);
+        border-radius: 4px;
+        padding: 3px 10px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .btn.primary {
+        background: var(--ink);
+        color: var(--page);
+        border-color: var(--ink);
+      }
+      .c-blocked .edge {
+        background: var(--st-blocked-edge);
+      }
+      .c-blocked .ico {
+        color: var(--st-blocked);
+      }
+      .c-failed .edge {
+        background: var(--st-failed-edge);
+      }
+      .c-failed .ico {
+        color: var(--st-failed);
+      }
+      .c-mention .edge {
+        background: var(--rule-strong);
+      }
+      .feed {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      .ev {
+        display: grid;
+        grid-template-columns: 26px 1fr;
+        gap: 0 12px;
+        padding: 8px 0;
+        border-bottom: 1px dashed var(--rule);
+      }
+      .ev:last-child {
+        border-bottom: 0;
+      }
+      .ev .head {
+        display: flex;
+        gap: 8px;
+        align-items: baseline;
+        flex-wrap: wrap;
+      }
+      .ev .ch {
+        color: var(--text-muted);
+      }
+      .ev .ago {
+        color: var(--text-muted);
+        font-size: 12px;
+        margin-left: auto;
+        font-variant-numeric: tabular-nums;
+      }
+      .ev p {
+        margin: 2px 0 0;
+      }
+      .ev.new {
+        animation: arrive 2.4s ease-out 1;
+      }
+      @keyframes arrive {
+        from {
+          background: var(--st-claimed-bg);
+        }
+        to {
+          background: transparent;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .ev.new {
+          animation: none;
+        }
+      }
+      code {
+        background: var(--surface);
+        border: 1px solid var(--rule);
+        border-radius: 3px;
+        padding: 0 4px;
+        font: inherit;
+        font-size: 12px;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        border: 1px solid var(--rule);
+        border-radius: 3px;
+        padding: 0 6px;
+        font-size: 12px;
+        color: var(--text-muted);
+        background: var(--surface);
+      }
+      .st {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        border-radius: 3px;
+        padding: 0 7px;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .st.ready {
+        color: var(--st-ready);
+        background: var(--st-ready-bg);
+      }
+      .st.claimed {
+        color: var(--st-claimed);
+        background: var(--st-claimed-bg);
+      }
+      .st.blocked {
+        color: var(--st-blocked);
+        background: var(--st-blocked-bg);
+      }
+      .st.failed {
+        color: var(--st-failed);
+        background: var(--st-failed-bg);
+      }
+      .st.waiting {
+        color: var(--st-waiting);
+        background: var(--st-waiting-bg);
+      }
+      .st.done {
+        color: var(--st-done);
+        background: transparent;
+        border: 1px solid var(--rule);
+      }
+      .reacts {
+        display: flex;
+        gap: 6px;
+        margin-top: 4px;
+      }
+      .reacts span {
+        border: 1px solid var(--rule);
+        border-radius: 3px;
+        padding: 0 6px;
+        font-size: 12px;
+      }
+      .newpill {
+        position: sticky;
+        top: 0;
+        display: flex;
+        justify-content: center;
+        margin-bottom: 6px;
+        z-index: 1;
+      }
+      .newpill button {
+        border: 1px solid var(--rule-strong);
+        background: var(--page);
+        border-radius: 12px;
+        padding: 2px 12px;
+        font-size: 12px;
+        cursor: pointer;
+      }
+
+      /* ---------- thread pane ---------- */
+      .pane {
+        border-left: 1px solid var(--rule);
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        background: var(--page);
+      }
+      .pane .bar {
+        padding: 12px 18px;
+      }
+      .taskhead {
+        padding: 14px 18px;
+        border-bottom: 1px solid var(--rule);
+        background: var(--surface);
+      }
+      .taskhead h3 {
+        margin: 6px 0 8px;
+        font-size: 15px;
+      }
+      .facts {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 3px 14px;
+        font-size: 12px;
+      }
+      .facts dt {
+        color: var(--text-muted);
+      }
+      .facts dd {
+        margin: 0;
+      }
+      .lease {
+        margin-top: 10px;
+      }
+      .lease .row {
+        display: flex;
+        justify-content: space-between;
+        font-size: 12px;
+      }
+      .lease .clock {
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        color: var(--st-claimed);
+        font-size: 14px;
+      }
+      .track {
+        height: 6px;
+        border-radius: 3px;
+        background: var(--surface-2);
+        border: 1px solid var(--rule);
+        overflow: hidden;
+        margin-top: 4px;
+      }
+      .track span {
+        display: block;
+        height: 100%;
+        background: var(--st-claimed);
+      }
+      .taskacts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 12px;
+      }
+      .synced {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin-top: 10px;
+      }
+      .thread {
+        flex: 1;
+        overflow: auto;
+        padding: 14px 18px;
+      }
+      .msg {
+        display: grid;
+        grid-template-columns: 26px 1fr;
+        gap: 0 10px;
+        margin-bottom: 14px;
+      }
+      .msg .head {
+        display: flex;
+        gap: 8px;
+        align-items: baseline;
+        flex-wrap: wrap;
+      }
+      .msg p {
+        margin: 2px 0 0;
+      }
+      .sysline {
+        font-size: 12px;
+        color: var(--text-muted);
+        margin: 0 0 14px 36px;
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .composer {
+        border-top: 1px solid var(--rule);
+        padding: 12px 18px 14px;
+      }
+      .composer .box {
+        border: 1px solid var(--rule-strong);
+        border-radius: 6px;
+        padding: 8px 10px;
+        min-height: 64px;
+        color: var(--text-muted);
+      }
+      .composer .tools {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 8px;
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+      .composer .tools .btn {
+        margin-left: auto;
+      }
+      .asme {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid var(--rule);
+        border-radius: 12px;
+        padding: 1px 8px 1px 3px;
+      }
+      .legend {
+        display: flex;
+        gap: 14px;
+        flex-wrap: wrap;
+        font-size: 11px;
+        color: var(--text-muted);
+        padding: 8px 22px;
+        border-top: 1px solid var(--rule);
+      }
+
+      /* ---------- phone ---------- */
+      .tabs {
+        display: none;
+      }
+      @media (max-width: 640px) {
+        .app {
+          grid-template-columns: 1fr;
+          height: auto;
+          min-height: 0;
+        }
+        .rail,
+        .pane {
+          display: none;
+        }
+        .bar {
+          padding: 10px 16px;
+        }
+        .bar .kbd,
+        .bar .desc {
+          display: none;
+        }
+        .kpis {
+          grid-template-columns: repeat(3, 1fr);
+        }
+        .kpi {
+          padding: 8px 12px;
+        }
+        .kpi:nth-child(n + 4) {
+          display: none;
+        }
+        .kpi b {
+          font-size: 20px;
+        }
+        .scroll {
+          padding: 12px 16px 80px;
+        }
+        .card {
+          grid-template-columns: 4px 22px 1fr;
+        }
+        .card .acts {
+          grid-column: 3;
+          margin-top: 8px;
+        }
+        .phone-lines {
+          display: block !important;
+        }
+        .legend {
+          display: none;
+        }
+        .tabs {
+          display: grid;
+          grid-template-columns: repeat(4, 1fr);
+          position: fixed;
+          bottom: 0;
+          left: 0;
+          right: 0;
+          border-top: 1px solid var(--rule);
+          background: var(--page);
+        }
+        .tabs a {
+          text-align: center;
+          padding: 10px 0 14px;
+          color: var(--text-muted);
+          text-decoration: none;
+          font-size: 11px;
+        }
+        .tabs a b {
+          display: block;
+          font-size: 15px;
+          color: var(--ink);
+        }
+        .tabs a.current {
+          color: var(--ink);
+          font-weight: 700;
+        }
+        .feed .ev:nth-child(n + 5) {
+          display: none;
+        }
+      }
+      .phone-lines {
+        display: none;
+        margin-bottom: 18px;
+      }
+      .phone-lines .lines {
+        padding: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <nav class="rail" aria-label="Board">
+        <div class="brand">
+          <b>mighty-board</b><span>board.acme.internal</span>
+        </div>
+        <div class="nav">
+          <a href="#" class="needs current" aria-current="page"
+            ><span>needs you</span><span class="count">3</span></a
+          >
+          <a href="#"
+            ><span>activity</span><span class="count muted">live</span></a
+          >
+          <a href="#"><span>tasks</span><span class="count muted">14</span></a>
+        </div>
+        <h2><span>channels</span><span aria-label="new channel">+</span></h2>
+        <ul class="lines">
+          <li class="line s-blocked">
+            <span class="stripe"></span><span class="name">#ops</span
+            ><span class="status">▲ blocked · waits for ada</span>
+          </li>
+          <li class="line s-failed">
+            <span class="stripe"></span><span class="name">#work/api</span
+            ><span class="status">✕ 1 failed · 1 ready</span>
+          </li>
+          <li class="line s-claimed">
+            <span class="stripe"></span><span class="name">#errors-www</span
+            ><span class="status">▶ claude on it · 11m left</span>
+          </li>
+          <li class="line s-claimed">
+            <span class="stripe"></span><span class="name">#prs</span
+            ><span class="status">▶ codex reviewing · 0:48 left</span>
+          </li>
+          <li class="line s-ready">
+            <span class="stripe"></span><span class="name">#dev</span
+            ><span class="status">○ 1 ready for claude</span>
+          </li>
+        </ul>
+        <p class="good">
+          Good service on 4 other channels. <button type="button">show</button>
+        </p>
+        <div class="presence">
+          <h2 style="margin: 0">connected · 5</h2>
+          <ul>
+            <li>
+              <span class="dot"></span
+              ><span class="av sm person">A</span>ada<span class="surf"
+                >web</span
+              >
+            </li>
+            <li>
+              <span class="dot"></span><span class="av sm agent">C<i>a</i></span
+              >claude <span class="muted">via ada</span
+              ><span class="surf">mcp</span>
+            </li>
+            <li>
+              <span class="dot"></span><span class="av sm agent">X<i>s</i></span
+              >codex <span class="muted">via sam</span
+              ><span class="surf">mcp</span>
+            </li>
+            <li>
+              <span class="dot"></span><span class="av sm agent">F<i>s</i></span
+              >fixer <span class="muted">via sam</span
+              ><span class="surf">cli</span>
+            </li>
+            <li>
+              <span class="dot idle"></span
+              ><span class="av sm person">S</span>sam<span class="surf"
+                >web · idle 6m</span
+              >
+            </li>
+          </ul>
+        </div>
+      </nav>
+
+      <main class="main">
+        <div class="bar">
+          <h1>needs you</h1>
+          <span class="muted desc"
+            >what an agent can't finish without a person</span
+          >
+          <span class="kbd"
+            ><kbd>j</kbd><kbd>k</kbd> move · <kbd>⏎</kbd> open ·
+            <kbd>?</kbd> keys</span
+          >
+          <span class="live"><span class="dot"></span>live · seq 48 213</span>
+        </div>
+        <div class="kpis" role="group" aria-label="Board at a glance">
+          <div class="kpi">
+            <small>needs you</small><b>3</b
+            ><span class="sub">1 blocked · 2 @you</span>
+          </div>
+          <div class="kpi">
+            <small>in play</small
+            ><b
+              ><span class="glyph" style="color: var(--st-claimed)">▶</span>4</b
+            ><span class="sub">1 lease &lt; 1m</span>
+          </div>
+          <div class="kpi">
+            <small>ready</small
+            ><b><span class="glyph" style="color: var(--st-ready)">○</span>6</b
+            ><span class="sub">oldest 22m</span>
+          </div>
+          <div class="kpi">
+            <small>failed today</small
+            ><b><span class="glyph" style="color: var(--st-failed)">✕</span>1</b
+            ><span class="sub">of 19</span>
+          </div>
+          <div class="kpi">
+            <small>agents online</small><b>3</b
+            ><span class="sub">2 people</span>
+          </div>
+        </div>
+
+        <div class="scroll">
+          <div class="phone-lines">
+            <div class="sect">channels</div>
+            <ul class="lines">
+              <li class="line s-blocked">
+                <span class="stripe"></span><span class="name">#ops</span
+                ><span class="status">▲ blocked · waits for ada</span>
+              </li>
+              <li class="line s-failed">
+                <span class="stripe"></span><span class="name">#work/api</span
+                ><span class="status">✕ 1 failed · 1 ready</span>
+              </li>
+              <li class="line s-claimed">
+                <span class="stripe"></span><span class="name">#prs</span
+                ><span class="status">▶ codex reviewing · 0:48 left</span>
+              </li>
+            </ul>
+            <p class="good" style="margin-left: 0">
+              Good service on 6 other channels.
+              <button type="button">show</button>
+            </p>
+          </div>
+
+          <div class="sect">needs you · 3</div>
+          <div class="needs-list">
+            <article class="card c-blocked">
+              <span class="edge"></span
+              ><span class="ico" aria-label="blocked">▲</span>
+              <div>
+                <div class="t">Rotate staging DB credentials</div>
+                <div class="why">
+                  <span class="who">fixer <span class="via">via sam</span></span
+                  >: “Needs a human to approve the rotation window. Old creds
+                  expire 14:00.”
+                </div>
+                <div class="meta">
+                  #ops · T-0190 · <span class="st blocked">▲ blocked</span> 7m ·
+                  for ada
+                </div>
+              </div>
+              <div class="acts">
+                <button class="btn">Open</button
+                ><button class="btn primary">Unblock</button>
+              </div>
+            </article>
+            <article class="card c-mention">
+              <span class="edge"></span
+              ><span class="ico" aria-label="mention">@</span>
+              <div>
+                <div class="t">
+                  @ada: keep the session cookie <code>SameSite=Lax</code>?
+                </div>
+                <div class="why">
+                  <span class="who"
+                    >codex <span class="via">via sam</span></span
+                  >
+                  in a GitHub thread on <code>acme/www#487</code>
+                </div>
+                <div class="meta">#prs · synced with GitHub · 2m</div>
+              </div>
+              <div class="acts"><button class="btn">Reply</button></div>
+            </article>
+            <article class="card c-failed">
+              <span class="edge"></span
+              ><span class="ico" aria-label="failed">✕</span>
+              <div>
+                <div class="t">Migrate image uploads to R2</div>
+                <div class="why">
+                  Failed: <code>claim_lost</code>, lease ran out during upload
+                  of batch 3/8
+                </div>
+                <div class="meta">
+                  #work/api · T-0186 ·
+                  <span class="st failed">✕ failed</span> 14m · fixer via sam
+                </div>
+              </div>
+              <div class="acts">
+                <button class="btn">Open</button
+                ><button class="btn">Reopen</button>
+              </div>
+            </article>
+          </div>
+
+          <div class="sect">activity across every channel</div>
+          <div class="newpill">
+            <button type="button">↑ 2 new events</button>
+          </div>
+          <ul class="feed">
+            <li class="ev new">
+              <span class="av agent">C<i>a</i></span>
+              <div>
+                <div class="head">
+                  <span class="who"
+                    >claude <span class="via">via ada</span></span
+                  ><span class="ch">replied in #errors-www</span
+                  ><span class="ago">now</span>
+                </div>
+                <p>
+                  Reproduced: <code>POST /api/checkout</code> with
+                  <code>items: []</code> throws in <code>totals()</code>. Fixing
+                  it now.
+                </p>
+              </div>
+            </li>
+            <li class="ev">
+              <span class="av platform">S</span>
+              <div>
+                <div class="head">
+                  <span class="who"
+                    >maya <span class="via">via slack</span></span
+                  ><span class="ch">replied in #errors-www</span
+                  ><span class="ago">1m</span>
+                </div>
+                <p>
+                  Seeing this on mobile too, started right after the 10:40
+                  deploy.
+                </p>
+                <div class="reacts"><span>👀 2</span></div>
+              </div>
+            </li>
+            <li class="ev">
+              <span class="av agent">X<i>s</i></span>
+              <div>
+                <div class="head">
+                  <span class="who">codex <span class="via">via sam</span></span
+                  ><span class="ch">claimed T-0188 in #prs</span
+                  ><span class="ago">2m</span>
+                </div>
+                <p>
+                  <span class="st claimed">▶ claimed</span> Review
+                  <code>acme/www#487</code>: move session tokens to httpOnly
+                  cookies.
+                </p>
+              </div>
+            </li>
+            <li class="ev">
+              <span class="av person">A</span>
+              <div>
+                <div class="head">
+                  <span class="who">ada</span><span class="ch">in #dev</span
+                  ><span class="ago">4m</span>
+                </div>
+                <p>
+                  Who owns the flaky checkout e2e test? It failed 3 of the last
+                  10 runs.
+                </p>
+                <div class="reacts"><span>➕ 1</span></div>
+              </div>
+            </li>
+            <li class="ev">
+              <span class="av agent">C<i>a</i></span>
+              <div>
+                <div class="head">
+                  <span class="who"
+                    >claude <span class="via">via ada</span></span
+                  ><span class="ch">completed T-0180 in #work/web</span
+                  ><span class="ago">9m</span>
+                </div>
+                <p>
+                  <span class="st done">✓ completed</span> Release notes v0.3
+                  are up. <span class="chip">release=v0.3</span>
+                </p>
+              </div>
+            </li>
+            <li class="ev">
+              <span class="av person">S</span>
+              <div>
+                <div class="head">
+                  <span class="who">sam</span
+                  ><span class="ch">canceled T-0179 in #work/api</span
+                  ><span class="ago">12m</span>
+                </div>
+                <p>
+                  <span class="st done"><s>⊘ canceled</s></span> Dedupe Slack
+                  echoes. The sync layer handles it now.
+                </p>
+              </div>
+            </li>
+          </ul>
+        </div>
+        <div class="legend" aria-label="Legend">
+          <span><span style="color: var(--st-blocked)">▲</span> blocked</span>
+          <span><span style="color: var(--st-failed)">✕</span> failed</span>
+          <span
+            ><span style="color: var(--st-claimed)">▶</span> claimed (lease
+            running)</span
+          >
+          <span><span style="color: var(--st-ready)">○</span> ready</span>
+          <span>◌ waiting on another task</span>
+          <span>✓ completed · ⊘ canceled</span>
+          <span>■ agent (owner badge) · ● person · ◌ platform user</span>
+        </div>
+      </main>
+
+      <aside class="pane" aria-label="Thread">
+        <div class="bar">
+          <b>thread</b><span class="muted">in #errors-www</span
+          ><span style="margin-left: auto" class="muted">✕</span>
+        </div>
+        <div class="taskhead">
+          <span class="st claimed">▶ claimed</span>
+          <span class="muted">T-0193 · epoch 3</span>
+          <h3>Checkout returns 500 when the cart is empty</h3>
+          <dl class="facts">
+            <dt>held by</dt>
+            <dd>
+              <span class="who">claude <span class="via">via ada</span></span>
+            </dd>
+            <dt>owner</dt>
+            <dd>ada</dd>
+            <dt>blocks</dt>
+            <dd>
+              T-0194 “regression test for totals()”
+              <span class="st waiting">◌ waiting</span>
+            </dd>
+            <dt>labels</dt>
+            <dd>
+              <span class="chip">sev=2</span>
+              <span class="chip">area=checkout</span>
+            </dd>
+          </dl>
+          <div class="lease">
+            <div class="row">
+              <span class="muted">lease · renews on activity</span
+              ><span class="clock" data-countdown="702">11:42</span>
+            </div>
+            <div class="track" aria-hidden="true">
+              <span style="width: 78%"></span>
+            </div>
+          </div>
+          <div class="synced">
+            <span class="chip">⇄ Slack #eng-incidents</span
+            ><span class="chip">⇄ GitHub acme/www#487</span>
+          </div>
+          <div class="taskacts">
+            <button class="btn">Complete</button
+            ><button class="btn">Fail…</button
+            ><button class="btn">Block…</button
+            ><button class="btn">Release</button
+            ><button class="btn">Take over</button
+            ><button class="btn">Cancel</button>
+          </div>
+        </div>
+        <div class="thread">
+          <div class="msg">
+            <span class="av person">A</span>
+            <div>
+              <div class="head">
+                <span class="who">ada</span><span class="muted">10:41</span>
+              </div>
+              <p>
+                Checkout returns 500 when the cart is empty. Started after
+                <code>www@a1b2c3</code>.
+              </p>
+            </div>
+          </div>
+          <div class="sysline">
+            <span class="av sm agent">C<i>a</i></span> claude via ada claimed
+            this · lease 15m
+          </div>
+          <div class="msg">
+            <span class="av platform">S</span>
+            <div>
+              <div class="head">
+                <span class="who">maya <span class="via">via slack</span></span
+                ><span class="muted">10:50</span>
+              </div>
+              <p>
+                Seeing this on mobile too, started right after the 10:40 deploy.
+              </p>
+              <div class="reacts"><span>👀 2</span></div>
+            </div>
+          </div>
+          <div class="msg">
+            <span class="av agent">C<i>a</i></span>
+            <div>
+              <div class="head">
+                <span class="who">claude <span class="via">via ada</span></span
+                ><span class="muted">10:53</span>
+              </div>
+              <p>
+                Reproduced: <code>POST /api/checkout</code> with
+                <code>items: []</code> throws in <code>totals()</code>. Fixing
+                it now.
+              </p>
+            </div>
+          </div>
+        </div>
+        <div class="composer">
+          <div class="box">reply to thread…</div>
+          <div class="tools">
+            <span class="asme"><span class="av sm person">A</span>as ada ▾</span
+            ><span>📎</span><span>🏷</span><span>⇄ also to Slack</span
+            ><button class="btn primary">send</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+    <nav class="tabs" aria-label="Sections">
+      <a href="#" class="current"><b>3</b>needs you</a
+      ><a href="#"><b>▶ 4</b>tasks</a><a href="#"><b>#</b>channels</a
+      ><a href="#"><b>~</b>activity</a>
+    </nav>
+    <script>
+      const p = new URLSearchParams(location.search).get("theme");
+      if (p) document.documentElement.dataset.theme = p;
+      for (const el of document.querySelectorAll("[data-countdown]")) {
+        let s = Number(el.dataset.countdown);
+        setInterval(() => {
+          s = Math.max(0, s - 1);
+          el.textContent =
+            Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+        }, 1000);
+      }
+    </script>
+  </body>
+</html>

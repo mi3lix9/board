@@ -4,105 +4,111 @@ For a non-trivial task, start with `skills/rat-stack-mode`.
 
 This file is the repo law for agents and contributors. It holds commands, validation rules, architecture constraints, and project stop rules. Read `VISION.md` for intent before planning substantial work. `VISION.md` does not override this file. Pi sessions also load `.pi/APPEND_SYSTEM.md` and the repo-local extension `.pi/extensions/project.ts`.
 
+## Project decisions (agent board)
+
+This repo is becoming a self-hosted agent board, built as a clone of rat-stack with targeted changes. These decisions override the rat-stack text below wherever the two conflict. The foundation slice has landed: the workspace is cut down, renamed to `@mighty-board/*`, and moved to Bun. Later slices add the board, Docker, Rivet, MCP and UI pieces named above.
+
+- Approach: keep rat-stack's code, structure and choices, including Alchemy. Change only what self-hosting with Docker and Bun forces. Do not redesign pieces that already work.
+- Runtime: Bun is the engine, package manager, script runner and test runner. It replaces Node and pnpm.
+- Framework: Effect 4 with rat-stack's `capability` contracts and projections, on `@effect/platform-bun`.
+- Infrastructure: Alchemy stays (`apps/infra`), using `@alchemy.run/docker` and `@alchemy.run/rivet` for the app. The app uses no Cloudflare Workers, Cloudflare Durable Objects or D1. Cloudflare stays only for R2 and the Turbo remote cache.
+- Durable state: Alchemy Domain models stay the rule, hosted on Rivet (`@alchemy.run/domain/Rivet`). Rivet is the open-source, self-hosted equivalent of Durable Objects: each aggregate instance is a `Rivet.DurableObject` with its own SQLite, running on a Docker node pool behind Rivet's control plane.
+- Database: `DATABASE_URL` is the one database: `postgres://…` is Postgres 17, `sqlite:<path>` or unset is a SQLite file (default `sqlite:data/board.db`). The server's board log (`BOARD_LOG=sql`, the default) and Better Auth both live there; nothing the server owns is kept in process memory. The `BOARD_LOG=rivet` deployment keeps aggregate events in each Rivet instance's SQLite and uses Postgres for Better Auth. The event stream has one ordered sequence that backs cursors; every generated ID is a UUIDv7.
+- Realtime: Durable Object style. Each channel is one Rivet instance and the only writer for that channel. Domain live reads over `Domain.protocolWebSocket` push every commit down the WebSocket to its subscribers. Waiters re-check every ~30 s in case a push is missed. No LISTEN/NOTIFY or Redis.
+- Attachments: R2.
+- Build cache: keep Turborepo with the `alchemy-turbo-cache` R2 remote cache (`packages/turbo-cache`).
+- Lint and format: Oxlint and Oxfmt, run through `bunx`, keeping rat-stack's custom rules.
+- Tests: the existing `@effect/vitest` suites run on the Bun runtime with `bunx --bun vitest`.
+- UI: Effect UI (`@effect/ui` and `@effect/ui-kit`) replaces Foldkit.
+- Auth: keep Better Auth, adding the MCP OAuth provider, loopback callbacks and a consent page.
+- MCP: `/mcp` is a new `toMcpServer` projection in `packages/capability`, built on `@modelcontextprotocol/sdk`, because Effect's `McpServer` has no MCP Tasks. It serves tools from the contracts, the board skill (SEP-2640), resource subscriptions for board events, and MCP Tasks for long-running tools.
+- Board engine: `packages/board` folds one ordered event log over a `BoardLog` port. The durable adapter is an Alchemy Domain aggregate, so the engine's rules stay host-agnostic and Domain owns atomic commits and live reads.
+- Integrations: Slack, Linear, GitHub and Telegram, two-way, in `packages/sync`.
+- Inspiration: the model follows vercel/board (Apache-2.0). Code is written from scratch; credit lives in `PROVENANCE.md`.
+- Transport: `board_wait` long-polls for up to 25 s; the UI and API clients use Server-Sent Events that resume from the event cursor.
+- Deployment: `alchemy deploy` to a Docker engine in Swarm mode (one node is enough): Rivet's control plane and node pool, Postgres, and the gateway. No Kubernetes chart.
+- License: MIT. Keep rat-stack's MIT notice for code carried over from it.
+- Name: workspace packages are `@mighty-board/*` and stay private.
+
 ## Stack contract
 
-Workspace `package.json` files declare the pinned stack. [README.md](./README.md#what-is-in-the-stack) summarizes it. Keep dependencies exact. Repo-local config wins. Record drift instead of silently migrating the project.
+Workspace `package.json` files declare the pinned stack. [README.md](./README.md) summarizes it. Keep dependencies exact. Repo-local config wins. Record drift instead of silently migrating the project.
 
-- pnpm workspaces + Turborepo (`apps/*`, `packages/*`)
-- Node `>=24.18.0` and pnpm `11.3.0`; do not replace pnpm with Bun or npm for installs
-- Effect `4.1.4` and `@effect/platform-node` `4.1.4`. Foldkit `0.170.0` peers on `effect ~4.1.0`, so no peer allowances or patches remain. Every Effect package resolves to one runtime. Crypto lives in `effect/crypto/*`: `SecureRandom` and `Digest` replace the removed `effect/Crypto`, and `NodeServices` no longer provides them.
+- Bun `1.4.4` workspaces (`apps/*`, `packages/*`) with `bun.lock` and Turborepo. `bunfig.toml` selects the hoisted linker so declaration output of Git dependencies stays portable. `trustedDependencies`, `overrides` and `workspaces` live in the root `package.json`.
+- Effect `4.1.4` and `@effect/platform-bun` `4.1.4`. Every Effect package resolves to one runtime. Crypto lives in `effect/crypto/*`: `SecureRandom` and `Digest` replace the removed `effect/Crypto`.
 - XState `6.0.0-beta.3` for finite lifecycles, retries, cancellation, and resumability
 - `@xstate/effect` `1.0.0-beta.2` bridges the two: machines run as scoped Effects via `createEffectActor`, side effects are declared `createEffectLogic` actors. `vendor/README.md` keeps the rules for the next unpublished pin
-- Foldkit `0.170.0` with `@foldkit/ui` and `@foldkit/devtools` `0.170.0`, `@foldkit/markdown` `0.15.0`, and `@foldkit/vite-plugin` `0.29.0` for the web UI, server-rendered and prerendered by default
-- Effect UI (`@effect/ui`) and its headless primitives (`@effect/ui-kit`) come from the same exact snapshot in [`vendor/README.md`](./vendor/README.md).
-- Tailwind CSS and `@tailwindcss/vite` `4.3.5`, with `tailwind-merge` `3.7.1`, style `apps/web` on the existing CSS tokens. Keep the rat-stack stylesheet and skip Tailwind Preflight.
-- Alchemy `2.0.0-beta.87` with the `@alchemy.run/cloudflare`, `@alchemy.run/drizzle`, and `@alchemy.run/sql` providers (Infrastructure as Effects) for every cloud resource; declared in `apps/infra/alchemy.run.ts`, authenticated through Alchemy profiles, never through env vars in this repo. `@alchemy.run/test` `2.0.0-beta.87` runs the Worker runtime tests
+- Alchemy `2.0.0-beta.87` with the `@alchemy.run/cloudflare`, `@alchemy.run/drizzle`, `@alchemy.run/sql` and `@alchemy.run/domain` providers (Infrastructure as Effects) for every cloud resource; declared in `apps/infra/alchemy.run.ts`, authenticated through Alchemy profiles, never through env vars in this repo. `@alchemy.run/test` `2.0.0-beta.87` runs the Worker runtime tests
 - TypeScript `7.0.2` in strict mode, patched by `@effect/tsgo` `0.69.0` in `prepare` so the Effect language service diagnostics in `tsconfig.base.json` fail `tsc`, not just the editor. Escape hatch for a real boundary: `// @effect-diagnostics-next-line <rule>:off` with a reason
-- `@yielded/effect-tsrs` `0.2.3` runs `typecheck` and `check` with `diagnostics --project tsconfig.json --strict --type-check`. `--type-check` includes ordinary TypeScript diagnostics; `--strict` makes Effect warnings fail. It bundles tsrs revision `8f135f106a63`, contained in plain tsrs `0.20.0`. Keep `ignoreEffectWarningsInTscExitCode` false. Patched TypeScript `7.0.2` with `@effect/tsgo` `0.69.0` runs through `typecheck:tsc` and `typecheck:parity` at the switch and on checker bumps (`pnpm bump:checkers`), not on every CI run. Report any checker disagreement.
-- Plain tsrs `0.25.0-ts7.1.0-beta` stays in `typecheck:fast`, targeting TypeScript `7.1.0-beta`. It still has no Effect diagnostics; use `typecheck` or `check` for those.
-- `@effect/vitest` `4.1.4` for every Effect test: `it.effect` and `it.layer(layer)`; `Effect.run*` and `ManagedRuntime.make` in test files are a lint error
-- `@oxlint/plugins` `1.93.0` for the two typed lint rules in `scripts/oxlint-plugin-*.ts` and the vendored [anti-slop](https://github.com/dmmulroy/anti-slop) rules in `tools/oxlint/anti-slop/` (all generic rules plus the Effect group, at `error`). The copy is ours; `UPSTREAM.md` there says where it came from and how to take upstream fixes
-- The MIT rules from Landmines live in `tools/oxlint/landmines/`, with no npm dependency. Retries and unsignaled polls now warn, like fixed sleeps and explicit timeouts. These two rules moved from error to warn on 2026-11-24 under fleet principle 3: “Limits alarm; they don't block”. Loosening any other fence rule still needs owner sign-off. For budgeted warnings, `pnpm check:landmines` enforces exact, reasoned entries and requires stale entries to be removed.
-- Oxlint `1.93.0` with Ultracite `8.2.0`, Oxfmt `0.78.0`, and Turborepo `2.11.11`
-- varlock `1.25.0`: declare every env var in `.env.schema`, never read `.env.local` directly, run `pnpm env:check` after schema edits
+- `@yielded/effect-tsrs` `0.2.3` runs `typecheck` and `check` with `diagnostics --project tsconfig.json --strict --type-check`. `--type-check` includes ordinary TypeScript diagnostics; `--strict` makes Effect warnings fail. Keep `ignoreEffectWarningsInTscExitCode` false. Patched TypeScript `7.0.2` with `@effect/tsgo` `0.69.0` runs through `typecheck:tsc` and `typecheck:parity` at checker bumps, not on every CI run. Report any checker disagreement.
+- Plain tsrs `0.25.0-ts7.1.0-beta` stays in `typecheck:fast`, targeting TypeScript `7.1.0-beta`. It has no Effect diagnostics; use `typecheck` or `check` for those.
+- `@effect/vitest` `4.1.4` for every Effect test: `it.effect` and `it.layer(layer)`; `Effect.run*` and `ManagedRuntime.make` in test files are a lint error. Vitest `5.1.0` runs on Bun with `bunx --bun vitest`.
+- `@oxlint/plugins` `1.93.0` for the typed lint rules in `scripts/oxlint-plugin-*.ts` and the vendored [anti-slop](https://github.com/dmmulroy/anti-slop) rules in `tools/oxlint/anti-slop/` (all generic rules plus the Effect group, at `error`). The copy is ours; `UPSTREAM.md` there says where it came from and how to take upstream fixes
+- The MIT rules from Landmines live in `tools/oxlint/landmines/`, with no npm dependency. Retries and unsignaled polls warn, like fixed sleeps and explicit timeouts. Loosening any other fence rule needs owner sign-off. For budgeted warnings, `bun run check:landmines` enforces exact, reasoned entries and requires stale entries to be removed.
+- Oxlint `1.93.0` with Ultracite `8.2.0`, Oxfmt `0.78.0`, and Turborepo `2.11.11`, run through `bunx`
+- varlock `1.25.0`: declare every env var in `.env.schema`, never read `.env.local` directly, run `bun run env:check` after schema edits
 
-The base Effect plugin owns diagnostic severity. Child configs may add exact `allowedUnstableApis` only for modules warned about in that scope. Do not use subtree prefixes, copy severity maps, or set `ignoreEffectWarningsInTscExitCode` to true.
+### Recorded drift from the Bun move
+
+- `scripts/turbo-inputs.ts` and `scripts/turbo-inputs.test.ts` run on Node (`node --test`, `node scripts/turbo-inputs.ts`). TypeScript's sync API reads `stdout._handle.fd` from its child process, which Bun does not provide.
+- `packages/fence/test/anti-slop-fork-rules.test.ts` and `packages/fence/test/landmines.test.ts` run on Node through `bunx vitest run` (no `--bun`). The `valid` cases of oxlint's `RuleTester` fail under Bun's runtime and pass under Node `24.18.0`. The rest of the fence package runs on Bun.
+- `node --test skills/security-audit/*.test.cjs` stays on Node: those are CommonJS `node:test` files.
+- Hook scripts under `scripts/hooks/` keep a Node shebang; they are tool-side and run before any Bun install.
+- `alchemy-turbo-cache` is a Git dependency whose own `prepare` expects pnpm and its dev dependencies. Bun installs neither, so the root `postinstall` builds it with `tsc -p node_modules/alchemy-turbo-cache/tsconfig.build.json`. It is not in `trustedDependencies`.
+- pnpm's `minimumReleaseAgeExclude` has no Bun counterpart here, so `scripts/bump-checkers.ts`, `scripts/checker-age-exceptions.ts` and their tests are gone. Bump `tsrs` and `@yielded/effect-tsrs` by hand in the package manifests and run `bun run typecheck:parity`.
+- Alchemy resource identities are renamed: stack `MightyBoard`, state store `alchemy-state-store-mighty-board-state-store`, Turbo cache team `mighty-board`.
+- `@effect/platform-bun` replaces `@effect/platform-node` everywhere. `NodeCrypto` becomes `BunCrypto`, whose layers still come from `@effect/platform-node-shared`, so `tsconfig` allow-lists name both modules.
+- Auth runs plain Better Auth `1.7.23` with `@better-auth/oauth-provider` and `@better-auth/api-key` at the same pin, not the Alchemy Better Auth wrapper. MCP access tokens are opaque (`disableJwtPlugin`), hashed with SHA-256, and verified in process. The Postgres path (`pg` plus Better Auth migrations at startup) has no automated test yet; every auth test runs on the in-memory adapter. The `/sign-in` page named as the OAuth `loginPage` belongs to the web app and does not exist yet.
+- Lint rules that only guarded deleted code are removed: `learn-snippet-idiom`, `audited-content-regex`, `no-code-snippets-in-runtime`, the events-cartridge boundary checks, `no-core-adapters`, `flag-removal-date` and `watch-effect-actors`, and the devtools half of `no-devtools-in-production`, which is now `no-dev-folder-in-production`, with their tests.
 
 ## Packages
 
-- **`@rat-stack/catalog`**:
-  - Path: `packages/catalog`
-  - Role: Private monitoring Domain model. `Item` owns observations and Keep/Drop decisions per canonical URL. Its event log is authoritative; `ItemHistory` is a rebuildable summary with cursor-paged event history. `CatalogIndex` writes replay-idempotent `stream:seq` rows through `CatalogStore`; native `Rising` and `RepeatAuthors` Queries read that derived index with bounded windows and keyset pages. The memory store runs in stories. The domain package imports only `@alchemy.run/domain` and `effect`; tests also use the test harness.
-- **`@rat-stack/catalog-server`**:
-  - Path: `apps/catalog`
-  - Role: Cloudflare Worker hosting Catalog on Domain Durable Objects, with operator bearer-token middleware, the D1 catalog index and its migrations. Worker props explicitly bind a configured `CATALOG_OPERATOR_TOKEN` as a redacted secret; missing or empty configuration denies every Api call. The `smoke <url>` script tests unauthenticated and authenticated reads through the native Api client without printing credentials. `apps/infra` registers the Worker and Domain providers. No catalog contents reach the public site.
-
-- **`@rat-stack/capability`**:
+- **`@mighty-board/capability`**:
   - Path: `packages/capability`
-  - Role: `defineContract`, `implement`, and the `toCommand`, `toHttpApi`, `toToolkit`, `toRpc`, `toCodeMode`, and browser-safe `toWebMcp` projections
-- **`@rat-stack/core`**:
-  - Path: `packages/core`
-  - Role: Shared `inspectFile`, `search`, and `read` contracts; `inspectFile` handler, lifecycle machine, and `FileInspector`
-- **`@rat-stack/database`**:
-  - Path: `packages/database`
-  - Role: Database cartridge: the `RunLog` service and the `DatabaseVendor` choice (D1 or Hyperdrive Postgres), with each vendor's schema, migrations, and resources
-- **`@rat-stack/auth`**:
+  - Role: `defineContract`, `implement`, and the `toCommand`, `toHttpApi`, `toRpc`, browser-safe `toRpcGroup` and `toMcpServer` projections
+- **`@mighty-board/fence`**:
+  - Path: `packages/fence`
+  - Role: Tests only: the fence tests for the lint plugins, landmines, lockfile guard, doc pins, fence-message grammar and VCS policy, plus the checker parity run.
+- **`@mighty-board/auth`**:
   - Path: `packages/auth`
-  - Role: Better Auth cartridge over the chosen `DatabaseVendor`: `Auth`, `CurrentPerson`, and the RPC middleware that provides it; only `Unauthenticated` crosses the wire. `@rat-stack/auth/devtools` adds `runAsPerson`, the dev-only `rat_test_person` capability, and `testPersonLayer`
-- **`@rat-stack/flags`**:
-  - Path: `packages/flags`
-  - Role: Typed flags cartridge: scoped evidence ladders, Config and memory adapters, cartridge-owned Alchemy KV, and a default Durable Object ledger. The DO commits values, receipts, and projection markers together; alarms project to KV. Readers never call the DO. Empty KV uses Config or declared defaults; read failures follow the catalog's `failurePolicy`. `EVENTS_ENABLED` stays deploy-time Config. Core owns declarations and the `flip_feature_flag`, `record_flag_evidence`, and `read_flag_ledger` contracts. Climbs use capability approval; `off` bypasses approval but stays audited. Only the CLI mounts operator capabilities; its default composition has no live ledger. Public readers and the sandbox stay read-only. Replace both exports in `apps/site/src/flags.ts` with `Flags.defaults(eventFlags)` to remove the adapter package.
-- **`@rat-stack/events`**:
-  - Path: `packages/events`
-  - Role: Events cartridge: capture-first request analytics. `withEventCapture` records one `request` event per HTTP request into core's `EventSink` port and owns visitor ids, the visitor salt, identity modes, and query and geography redaction. `src/basin.ts` provides the Basin-backed sink and salt; `src/memory.ts` is the in-memory sink for tests. `@rat-stack/events/site` is the one seam: `apps/site/src/events.ts` is the only file outside the package that imports it, and `rat-stack-boundaries/no-cross-layer-imports` enforces that. Removal is one line in that file plus deleting the package and its `apps/site/package.json` line; `packages/events/README.md` has the steps. Core owns the `EventSink` port (no-op default), the `RawEvent` wire schemas, `@rat-stack/core/events-off`. Tests are property and model based (`it.prop`, `it.effect.prop`). `EVENTS_ENABLED` (default false) turns capture and the catalog, sink, and pipeline on, and reads `EVENTS_SINK_TOKEN` at deploy time only; off still declares the bucket, stream, and salt so their state survives. `EVENTS_IDENTITY_MODE` picks `daily` or `persistent` visitor ids
-- **`@rat-stack/turbo-cache`**:
+  - Role: Better Auth cartridge. `PrincipalResolver.resolve(headers)` returns a `Principal` (`user:<id>`, kind `person`, `token`, `mcp` or `platform`, optional `profile` from `X-Board-As` or the MCP client's name) from an `mbk_` API token, an MCP OAuth access token, or a session cookie. `ApiTokens` creates, lists and revokes hashed API tokens. `AuthRoutes.handle` serves `/api/auth/*`, the two `/.well-known` documents and the `/consent` page for the server to mount. `AuthConfig` reads `PUBLIC_URL`, `AUTH_SECRET`, `DATABASE_URL` (`parseDatabaseUrl` turns it into a `DatabaseTarget`: Postgres through `pg`, SQLite through `bun:sqlite`; Better Auth migrations run at every start), the GitHub pair and the sign-up policy (`AUTH_SIGNUP` closed, invite or open, `AUTH_INVITES`, `BOARD_OWNERS`), enforced in a Better Auth user-create hook; `People` looks people up by email (`idByEmail`) or by platform (`idsForPlatform`) and announces new ones. `AUTH_PLATFORMS` (`platforms.ts`, `parsePlatforms`) names platforms that bring their own auth: each with `clientId` is a Better Auth `genericOAuth` OIDC provider (sign in with `POST /api/auth/sign-in/social {provider}`, listed by `GET /api/auth/platforms`), each with `audience` makes `PrincipalResolver` accept that issuer's JWT bearer tokens (`PlatformTokens`: jose, discovery through `HttpClient`, one JWKS per platform, just-in-time person and `account` row, kind `platform`); a platform person's email is an unverified `<sub>-<hash>@<id>.platform.invalid` placeholder, so platform claims never link to an existing person or match an email owner, invite or grant, unless the operator sets `trustEmail` (the provider's verified email is used, as for company Google sign-in) and optionally `domains` (only verified emails in those domains, plus a matching `hd` for Google; checked on every sign-in by Better Auth's `user.validateUserInfo` and on every platform token, `emailRefusal` in `platforms.ts`); `signup: "open"` admits a platform's people past a closed `AUTH_SIGNUP` (the hook learns the origin from the `/callback/:id` route or an AsyncLocalStorage flag around the just-in-time create). The server's `AccessControl` turns `BOARD_OWNERS`, `BOARD_GRANTS` and the first person to sign up into the engine's live `Policy`; tests pass `AuthConfig.settings({ database })`, which defaults to `sqlite::memory:` (a real SQLite, never a memory adapter).
+- **`@mighty-board/board-log-domain`**:
+  - Path: `packages/board-log-domain`
+  - Role: Durable `BoardLog` adapter. `BoardLogModel` is an Alchemy Domain model: aggregate `BoardLogAggregate` per board (state `{ head }`, command `Append` with `expectedHead`, rejection `HeadMismatch`) plus a passthrough view `BoardFeed`. Events are stored as their encoded JSON. `domain({ boardId })` is the Layer that implements the engine's `BoardLog` port (deterministic `commandId`, read-your-writes `atLeast`, one live read per board fanned out by a `PubSub`). `domainInMemory()` hosts it for tests and local dev; `domainRivet({ pool, main, handler })` and `domainCloudflare()` host it on Rivet or Cloudflare Durable Objects (typechecked here, not run). Tests run the engine's `boardLogConformance` and claim-race properties on `domainInMemory`, under a live clock because Domain's reads wait on real time
+- **`@mighty-board/board-log-sql`**:
+  - Path: `packages/board-log-sql`
+  - Role: The server's `BoardLog`, over Effect's `SqlClient`, portable between Postgres (`@effect/sql-pg`) and SQLite (`@effect/sql-sqlite-bun`). `boardLogSql({ boardId, pollInterval? })` creates `board_events (board_id, seq BIGINT, payload TEXT, PRIMARY KEY (board_id, seq))` if missing and appends in one transaction that checks the head; a primary-key conflict from a concurrent writer is also `HeadMismatch`. Events are the engine's encoded JSON. One pump per board per process reads new rows and publishes them to a `PubSub`: instantly after this process's own append, and every `pollInterval` (default 30 s) for rows another server instance wrote. Tests run the engine's `boardLogConformance` on SQLite `:memory:` always and on Postgres when `TEST_DATABASE_URL` is set, plus a concurrent-writer property, cross-instance polling and a restart on one SQLite file
+- **`@mighty-board/turbo-cache`**:
   - Path: `packages/turbo-cache`
-  - Role: Thin project declaration of `alchemy-turbo-cache` `0.1.0`, pinned to Git commit `b38115bee650aceb6e7dd1eb503209a4d32a5381`. The external package owns the binary-protocol Worker, lifecycle-expiring R2 bucket, team-scoped writer and opt-in reader credentials and read-only state-to-stdin handoff. Its Git `prepare` builds exports during installation, authorized by the package-specific `allowBuilds` entry. Rat-stack supplies prefix `TurboCache`, team and reader `rat-stack`, seven-day retention and prod-only resource retention. The Stack includes it with `yield* turboCache`. The local seam test preserves the exact four resource FQNs and both credential handoffs, including reader PUT refusal; the README records trust limits and removal steps.
-- **`@rat-stack/crash`**:
-  - Path: `packages/crash`
-  - Role: Private crash-trace archive: trace schemas, `captureCrashes`, and the R2 archive layer (`@rat-stack/crash/r2`). Mischief's tail consumer provides it in `apps/site/src/crash-tail.ts`
-- **`@rat-stack/subscriber-delivery`**:
-  - Path: `packages/subscriber-delivery`
-  - Role: External subscriber intake and confirmation adapter; implements core's job-shaped `SubscriberIntake` and `SubscriberConfirm` ports, provided by the Worker, never imported by core
-- **`@rat-stack/learn`**:
-  - Path: `packages/learn`
-  - Role: Source-derived public concept deck and the learning lifecycle. Stateless capabilities return compact progress; `@rat-stack/learn/local` owns the local JSONL adapter and capabilities. The CLI provides the filesystem platform for core's `LearnerProgress` port.
-- **`@rat-stack/og`**:
-  - Path: `packages/og`
-  - Role: Build-only social cards. Renders 1200×630 PNGs with bundled fonts and emoji. The site export and Foldkit prerender builds check cards and HTML metadata against their published routes. Workers serve generated assets and never import the package.
-- **`@rat-stack/motion`**:
-  - Path: `packages/motion`
-  - Role: Motion for Foldkit apps. The `src/*.pure.ts` core (Penner and CSS easings, tweens, fixed-step springs, number, tuple, OKLab colour and 2D transform interpolation) imports nothing, so consumers can vendor it. `@rat-stack/motion/foldkit` adds the Model schemas, the `Motion.Message` union, `advance`, and subscriptions for animation frames and `prefers-reduced-motion`; Foldkit and Effect are optional peers. No Worker graph imports it
-- **`@rat-stack/lore`**:
-  - Path: `packages/lore`
-  - Role: Public content graph and traversal service
-- **`@rat-stack/mdfx`**:
-  - Path: `packages/mdfx`
-  - Role: Build-only MDFX v0 compiler: Markdown, typed callouts and registered components, source diagnostics, Svelte host binding, and a pure `.svx` codemod. No app or Worker imports it.
-- **`@rat-stack/devtools`**:
-  - Path: `packages/devtools`
-  - Role: 🐀 devtools cartridge: `CallLog`, `record`, and the `rat_*` capabilities that list, read, dispatch, replay, and diff capability calls
-- **`@rat-stack/web`**:
-  - Path: `apps/web`
-  - Role: Default UI bin: Foldkit on Vite, deployed through Alchemy's `Cloudflare.Website.Foldkit` as `Website` (`apps/web/src/website.ts`). Server rendering and prerendering are the default: one `foldkit({ ssr: { serverEntry, clientEntry, build: { prerender } } })` call in `vite.config.ts` builds the client bundle, the server fetch handler, and an HTML file for every path in `src/entry.server.ts`'s `prerenderPaths`. The Website serves those files, sends every other request to the handler, and the browser hydrates. System page: `.brain/areas/web.svx`. Browser `client/` Commands call an Effect `RpcClient` built from the contracts' `toRpcGroup`. The reader program mounts the document browser (`features/app.ts`, `client/docs`) as a Submodel at `/search`, where it calls `search` and `read` over that client. In production, the Worker that `@foldkit/vite-plugin` generates from `src/entry.server.ts` forwards `/rpc` through `src/server/website-bindings.ts` to the private `RpcBackend` in `apps/site/src/rpc-worker.ts`. `pnpm --filter @rat-stack/web dev` loads the `#backend` import, which resolves only under the `development` condition in `apps/web/package.json`, and serves the content capabilities in process from `src/dev/backend.ts`. In dev, `src/dev/backend.ts` runs the content capabilities under devtools: `/rpc` calls are recorded, `/__rat/rpc` serves the 🐀 overlay (`#devtools-overlay`, `src/dev/features/overlay`, ⌘K), and `/__rat/mcp` serves every `rat_*` tool to agents, with memory-Auth test people. `src/dev/client` and `src/dev/features` follow the browser rules. `test/production-bundle.test.ts` proves no `src/dev` module, no devtools code, and no test people reach a production build. Include it in the Stack with `const website = yield* Website;`
-- **`@rat-stack/cli`**:
+  - Role: Thin project declaration of `alchemy-turbo-cache` `0.1.0`, pinned to Git commit `b38115bee650aceb6e7dd1eb503209a4d32a5381`. The external package owns the binary-protocol Worker, lifecycle-expiring R2 bucket, team-scoped writer and opt-in reader credentials and read-only state-to-stdin handoff. The Stack includes it with `yield* turboCache`. The local seam test preserves the exact four resource FQNs and both credential handoffs. The README records trust limits and removal steps.
+- **`@mighty-board/board`**:
+  - Path: `packages/board`
+  - Role: Board engine over a `BoardLog` port (`Board` service, typed errors, event schemas), plus the operation contracts (`contracts.ts`, browser-safe, exported as `boardContracts`) and their capabilities (`capabilities.ts`, `boardCapabilities`), which read the caller from `CurrentActor`. Webhook registrations (`webhook.created`, `webhook.deleted`) and sync/delivery cursors (`consumer.advanced`) are log events; webhook events never appear in event feeds because they hold secrets. `Board.inspect`, `tail`, `consumerAdvance` and `canRead` are the in-process seams for workers. `Integrations` is the service the server provides for `integration_providers` and `telegram_set_webhook`. `webhook-signature.ts` signs and verifies `X-Mighty-Board-Signature`.
+- **`@mighty-board/client`**:
+  - Path: `packages/client`
+  - Role: Typed client for `/api/v1`, built from `@mighty-board/board/contracts`. `make` is the Effect client (one method per operation, plus an SSE `events` stream); `createClient` is the promise facade for non-Effect apps. Failures arrive as `BoardApiError` with the stable error code. `client.attachments.upload(file)` uploads a file and returns `{ id, name, type, size }`.
+- **`@mighty-board/server`**:
+  - Path: `apps/server`
+  - Role: Bun HTTP service on one port (`PORT`, default 4100). `makeApp` composes `AuthRoutes` first, then `/mcp` (`toMcpServer`), `/api/v1/*` and `/api/v1/openapi.json` (`toHttpApi`), `/api/v1/events` (SSE or long-poll), `/rpc` (`toRpc`), and `apps/web/dist` at `/`. Every non-auth route resolves the caller with `PrincipalResolver` into `CurrentActor` and records presence. `MIGHTY_BOARD_DEV=1` binds 127.0.0.1, seeds a demo person (password printed at startup), a token, and a few channels, a thread and a task. `bun run dev` at the root builds the web UI and starts this mode, so `http://127.0.0.1:4100` shows the real board. `AccessControl` also resolves a grant principal `platform:<id>` (in `BOARD_GRANTS`, either syntax) to every person with an `account` for that platform through `People.idsForPlatform`, refreshed when a person is created; `BOARD_OWNERS` naming `platform:` fails at startup. `src/mcp-options.ts` holds the MCP name and task support; `src/board-skill.ts` loads `skills/board` (served as `skill://board` and at `/api/v1/skills/board`); `src/mcp-resources.ts` serves and watches the `board://` resources; `src/mcp-wait.ts` swaps in `board_wait` and `task_claim` handlers that hold past 25 s in slices of 10 s with progress. `BOARD_LOG=sql` (default) stores the log in `DATABASE_URL` through `@mighty-board/board-log-sql` with `BOARD_ID`; `BOARD_LOG=rivet` reaches a Rivet pool (`src/board-log.ts`, `src/database.ts` builds the `SqlClient` layer). Dev mode seeds the demo channels only when the board has no channel yet and signs the demo person in again on later starts. `src/integrations/` is the sync bridge (`Sync` service): `POST /api/v1/integrations/{provider}/webhook` is verified by the provider's signature and stored as a private `inbound.received` log event (deduped by provider key and raw id) before the 200; one inbound worker per provider key tails the log from its `sync:inbound:<key>` cursor and maps each `InboundEvent` onto `post`, `reply`, `edit`, `remove` or `react`, attributed as principal `<key>` with profile `<key>:<platform user id>` (`slack:U123 via slack`), and dedupes and ignores echoes through the `message.synced` external index. A per-provider-key lock covers one outbound delivery attempt plus its `message.synced` record and one inbound apply, never retries or backoff; provider HTTP calls time out (`RequestTimeout` in `packages/sync/src/http.ts`). An outbound worker tails the log and delivers board messages to linked platform threads; the webhook worker runs one fiber and cursor per registered app webhook, so a dead endpoint only delays itself, and POSTs matching events with `X-Mighty-Board-Signature`. Workers keep `consumer.advanced` cursors in the log. Links come from `<PROVIDER>_CHANNEL_MAP` and `integration_link`; `src/integrations/access.ts` keeps `AccessControl` granting each provider key `read`, `post`, `react` and `label` on its linked channels, and a refused (`forbidden`) inbound event holds its cursor instead of dropping. `src/attachments/` holds the `AttachmentStore` port (`put`, `get`, `head`) with a `local` directory adapter and an `r2` S3 adapter (SigV4 over `fetch`); `POST /api/v1/attachments` (raw body, at most 4 MB, `x-board-filename`) and `GET /api/v1/attachments/:id` (uploader or a reader of a message that carries it; `content-security-policy: sandbox`; only images, video and plain text inline) are mounted in `app.ts` and added to the OpenAPI document by hand because the HTTP projection has no binary bodies. Uploads are `attachment.uploaded` log events (hidden from feeds), and posts naming an unknown id fail with `invalid_request`. `ATTACHMENTS=local|r2`, `ATTACHMENTS_DIR`, `R2_*`, `MCP_SESSION_IDLE_SECONDS`, `MCP_MAX_SESSIONS` and `MCP_MAX_SESSIONS_PER_PRINCIPAL` are declared in `.env.schema`. The `Dockerfile` builds the server image.
+- **`@mighty-board/cli`**:
   - Path: `apps/cli`
-  - Role: Composition root: `stats`, `catalog`, `openapi`, `serve [--devtools]`, `mcp [--code-mode] [--devtools]` commands. Also builds the published `ratstack` npm package: `src/ratstack.ts` bundles the local learn commands and a learn-only `mcp` into `dist/npm` with Vite. `test/ratstack.e2e.test.ts` proves the package holds no devtools and serves only the learn tools
-- **`@rat-stack/infra`**:
+  - Role: Composition root: `board <operation>`, which projects the board contracts with `toCommand` and runs them against a server through `@mighty-board/client` (`MIGHTY_BOARD_URL`, `MIGHTY_BOARD_TOKEN`, `MIGHTY_BOARD_AS`). `src/command.ts` is the command tree; `src/cli.ts` provides the Bun platform
+- **`@mighty-board/web`**:
+  - Path: `apps/web`
+  - Role: The board UI, a static Vite SPA on Effect UI (`@effect/ui`, `@effect/ui-kit`, effectcn copies in `src/ui/`) and Tailwind v4 on the design tokens in `src/styles/`. Views talk only to the `BoardClient` service (`src/client/board-client.ts`). `demo` (`src/client/demo/`) runs `Board.layer` over `BoardLog.memory` in the tab with seeded channels, people, agents and tasks in every state, plus a simulator; `remote` (`src/client/remote/`) uses the Better Auth session cookie, reads `/api/v1/events` as SSE over `fetch` (named frames, `Last-Event-ID` resume, JSON codec for `seq`), and runs board operations through an `RpcClient` over `toRpcGroup(boardContracts)` against `/rpc` (`RemoteOperations`, `src/client/remote/operations.ts`). Claim tokens from `task_claim` and `task_create` stay in the tab (`src/client/claims.ts`, shared with the demo client); API tokens use Better Auth's `/api/auth/api-key/*` endpoints. `VITE_BOARD_MODE=demo|remote` picks one; unset probes the server and falls back to demo. The UI folds the event stream into its own view model (`src/domain/board-view.ts`), checked against the engine's fold by property tests. Build output: `apps/web/dist`
+- **`@mighty-board/infra`**:
   - Path: `apps/infra`
-  - Role: Alchemy Stack: the project's cloud footprint as one Effect program
-- **`@rat-stack/site`**:
-  - Path: `apps/site`
-  - Role: Cloudflare Worker: the public site, agent discovery, and sandboxed execute surface
-  - Startup report: `scripts/startup-report.ts` measures Alchemy's actual upload for each Worker. It follows static imports from each entry, counts shared chunks once and excludes dynamic-only chunks. It logs entry, static startup and total upload bytes, the change since the last run, and the share of Cloudflare's real limit (64 MiB uncompressed per Worker; startup must finish within 1 second). Size never fails the build. It warns past half of Cloudflare's limit. The behaviour checks still fail: no auth code in the public Worker, no build-only modules, Workshop isolation, and lazy learning code. Growing page data stays in static assets outside the startup code. Measurement and profiling: `apps/site/STARTUP.md`.
+  - Role: Alchemy stacks. `alchemy.run.ts` is the base stack (Turbo cache). `targets/docker-rivet.ts` deploys to a Docker Swarm engine (Rivet control plane and pool running the board log Domain model from `src/rivet-node.ts`, Postgres 17, R2 unless `ATTACHMENTS=local`, the gateway from `apps/server/Dockerfile` with `BOARD_LOG=rivet`). `targets/cloudflare.ts` hosts the board log on Durable Objects; its gateway is a documented gap. `bun run plan:docker|plan:cloudflare|deploy:docker|deploy:cloudflare`; `docs/deploy.md` has prerequisites and backups. `docker-compose.yml` at the root is the quick-start only.
+
+Removed from rat-stack: `apps/site`, `apps/web`, `apps/catalog`, and the packages `deploy`, `check-harness`, `intake-live`, `subscriber-delivery`, `events`, `basin`, `crash`, `lore`, `wiki`, `learn`, `mdfx`, `og`, `code-snippets` and `motion`, plus `.brain/`, the content, deploy, cafe and tokenmaxx scripts, and the skills that served them.
 
 ## Nouns
 
 - **Contract**:
-  - Home: `packages/core/src/contracts.ts`
+  - Home: `packages/board/src/contracts.ts`
   - Runtime job: Shared name, schemas, failure, annotations, and approval setting.
 - **Capability**:
-  - Home: `packages/core/src/inspect-file.ts` or `apps/site/src/capabilities/<name>.ts`
+  - Home: `packages/board/src/capabilities.ts`
   - Runtime job: Binds one contract to its server-side handler with `implement`.
 - **Projection**:
   - Home: `packages/capability/src/to-<surface>.ts`
@@ -111,65 +117,47 @@ The base Effect plugin owns diagnostic severity. Child configs may add exact `al
   - Home: `packages/<name>/src/`
   - Runtime job: One Layer with its own infrastructure; it must pass the cartridge test in `VISION.md`.
 - **Machine**:
-  - Home: `packages/core/src/<name>-machine.ts`
+  - Home: `packages/<name>/src/<name>-machine.ts`
   - Runtime job: Own one finite domain lifecycle.
-- **Feature**:
-  - Home: `apps/web/src/features/<name>/`
-  - Runtime job: Thin route and view that read the Model and send Messages.
-- **System page**:
-  - Home: `.brain/areas/<name>.svx`
-  - Runtime job: Public page at `/systems/<name>` for one system rat-stack ships: what it does, the standard it keeps, and how to check it. The content build rejects a system page without those three sections or outside `.brain/areas/`.
-- **Client**:
-  - Home: `apps/web/src/client/<name>/`
-  - Runtime job: Own the Foldkit program's Model, Messages, update, and named Commands; Commands call an `RpcClient` over the contract group.
 
 ## Commands
 
-- **`pnpm install`**: Install workspace dependencies
-- **`pnpm sources:fetch`**: Import missing pinned code objects once before the first gate; generation stays local-only
-- **`pnpm dev`**: Run `apps/web` under `vite dev` through portless at `http://rat-stack.localhost:1355` (worktrees get their own prefix); `portless list` shows the route
-- **`pnpm check`**: Typecheck, verify formatting, and run type-aware linting
-- **`pnpm lint`**: Type-aware lint plus format check only; `turbo run check` runs this once at the root as `//#lint`
-- **`pnpm fix`**: Apply Oxfmt and safe Oxlint fixes
-- **`pnpm test`**: Build and run the Vitest suite once
-- **`pnpm --filter <package> exec vitest run --changed`**: Vitest inner loop while iterating. `--changed` runs tests affected by uncommitted changes, `--changed origin/main` covers the whole branch, and `--since-last-run` (Vitest 5.1+) runs tests whose recorded dependencies changed since they last ran, plus last run's failures; the record lives in `node_modules/.vite/vitest/`. The full gate still runs before committing and shipping, and CI and the gate always run everything; never add these flags to CI, hooks or the gate
-- **`pnpm build`**: Compile package outputs
-- **`pnpm typecheck`**: Strict effect-tsrs checks for workspaces and root scripts
-- **`pnpm typecheck:tsc`**: Patched `tsc` for workspaces and root scripts; runs at checker bumps, not in CI
-- **`pnpm typecheck:fast`**: Fast feedback in seconds; no Effect diagnostics; `pnpm check` is still the gate
-- **`pnpm typecheck:parity`**: Compare effect-tsrs and patched `tsc` errors and exit verdicts, including `TS377xxx`; also compare plain tsrs with Effect-only codes excluded
-- **`pnpm bump:checkers`**: Bump both checker pins to npm latest, install without scripts, report bundled revision alignment, and run both parity pairs; never commit or push
-- **`pnpm vendor:agent-sources`**: Shallow-clone Effect, effect-solutions, xstate, alchemy, better-auth, and Foldkit mirrors
-- **`pnpm infra:plan`**: Preview the Alchemy Stack diff without applying
-- **`pnpm infra:deploy` / `pnpm infra:destroy`**: Apply or tear down the Stack (asks for approval)
-- **`pnpm exec lefthook install`**: Install git hooks (also via `prepare`)
-- **`pnpm turbo run check test build --summarize`**: Required validation before claiming a change is ready; leaves a Turbo run summary
-- **`pnpm turbo:summary --surface local`**: Print one safe JSON line per `.turbo/runs/*.json` artifact; surfaces are `pr`, `main`, `nightly`, and `local`
+- **`bun install`**: Install workspace dependencies and build `alchemy-turbo-cache`
+- **`bun run check`**: Lockfile freshness, env schema, typecheck, Turbo input coverage, landmines, formatting, and type-aware linting
+- **`bun run lint`**: Type-aware lint plus format check only
+- **`bun run fix`**: Apply Oxfmt and safe Oxlint fixes
+- **`bun run test`**: Security-audit tests, then every workspace's tests through Turborepo (`bunx --bun vitest run`)
+- **`bunx --bun vitest run --changed`** inside a package: Vitest inner loop while iterating. The full gate still runs before committing and shipping, and CI always runs everything
+- **`bun run build`**: Compile package outputs
+- **`bun run dev`**: Build the web UI and its server dependencies, then run the server in dev mode on `127.0.0.1:4100` with the demo person, token and board printed at startup
+- **`bun run typecheck`**: Strict effect-tsrs checks for workspaces and root scripts
+- **`bun run typecheck:tsc`**: Patched `tsc` for workspaces and root scripts; runs at checker bumps, not in CI
+- **`bun run typecheck:fast`**: Fast feedback in seconds; no Effect diagnostics; `bun run check` is still the gate
+- **`bun run typecheck:parity`**: Compare effect-tsrs and patched `tsc` errors and exit verdicts
+- **`bun run cli -- ...`**: Build and run the CLI
+- **`bun run vendor:agent-sources`**: Shallow-clone Effect, effect-solutions, xstate, alchemy, better-auth mirrors into `.agent_sources/`
+- **`bun run infra:plan`**: Preview the Alchemy Stack diff without applying
+- **`bun run infra:deploy` / `bun run infra:destroy`**: Apply or tear down the Stack (asks for approval)
+- **`bunx lefthook install`**: Install git hooks (also via `prepare`)
+- **`bunx turbo run check test build --summarize`**: Required validation before claiming a change is ready; leaves a Turbo run summary
+- **`bun run turbo:summary --surface local`**: Print one safe JSON line per `.turbo/runs/*.json` artifact; surfaces are `pr`, `main`, `nightly`, and `local`
 
-Turbo and our `alchemy-turbo-cache` cartridge are core CI/CD infrastructure. Every CI/CD path must run its build, check, and test work through Turbo. Every invocation must leave a summary: pass `--summarize` or set `TURBO_RUN_SUMMARY=true`. PR/main CI and the uncached nightly publish the JSONL cache story in the job summary and alongside raw run artifacts. Deploy and local callers must currently enable summaries themselves. Only trusted CI receives the writer token and signing key. Deploy, local and agent gates will take the read-only token (`pnpm turbo-cache:token --role reader`) with `TURBO_CACHE=remote:r`; see `packages/turbo-cache/README.md`. Consumer wiring is not implemented yet.
+Node `24.18.0` stays installed for the tools listed under Recorded drift. Put it on `PATH` before running `bun run check` or committing.
 
-The desk tracks cache hit rate, task durations, and wall time across content-only changes, package changes, and no-op reruns. Use the same command, concurrency, and cache conditions before and after a change. Keep failed runs in the evidence; report retries separately. Telemetry warns on missing or unsupported artifacts and never changes the check result. It adds no storage service.
+Turbo and our `alchemy-turbo-cache` cartridge are core CI/CD infrastructure. Every CI/CD path must run its build, check, and test work through Turbo. Every invocation must leave a summary: pass `--summarize` or set `TURBO_RUN_SUMMARY=true`. PR/main CI and the uncached nightly publish the JSONL cache story in the job summary and alongside raw run artifacts. Only trusted CI receives the writer token and signing key. Deploy, local and agent gates will take the read-only token (`bun run turbo-cache:token --role reader`) with `TURBO_CACHE=remote:r`; see `packages/turbo-cache/README.md`. Consumer wiring is not implemented yet.
 
-Run `pnpm fix` only when you intend to rewrite files. Finish with `pnpm turbo run check test build --summarize`.
+Run `bun run fix` only when you intend to rewrite files. Finish with `bunx turbo run check test build --summarize`.
 
 ## Deploy
 
-Follow [ship](/skills/ship) and `skills/ship/references/project.md` for deployment commands, approval, checks, and recovery.
-
-## Release the ratstack package
-
-- `.github/workflows/ratstack-publish.yml` publishes `ratstack` to npm with trusted publishing (OIDC). No npm token exists in the repo or its secrets.
-- Bump `apps/cli/npm/ratstack/package.json` and `apps/cli/src/version.ts` together. The e2e test fails when they differ.
-- Merge to `main`, then push the tag `ratstack-v<version>` on that merged commit. The workflow refuses a tag that does not match the version or is not on `main`.
-- The workflow runs the full gate, then `npm publish` from `apps/cli/dist/npm`. npm adds provenance.
-- The npm package settings name this repo, `ratstack-publish.yml`, and the `npm` environment as the trusted publisher. Changing the workflow filename breaks publishing.
+`docs/deploy.md` chooses between the Docker Swarm + Rivet target and the Cloudflare target. `bun run infra:plan` previews the Turbo cache Stack; `bun run plan:docker` and `bun run plan:cloudflare` preview the targets. Deploys need approval.
 
 ## Fence (cheating is uncomfortable)
 
 Why lives in `AGENTS.md` / `VISION.md`. The stack and hooks are the enforceable fence. Fence wins over prose.
 
-- Lefthook pre-commit runs `pnpm check` and `pnpm test`. `check` runs strict effect-tsrs; floating Effects and warning-level Effect diagnostics fail. CI type-checks through `check` only.
-- Agents must not use `git … --no-verify` (or equivalent hook bypass)
+- Lefthook pre-commit runs `bun run check` and `bun run test`. `check` runs strict effect-tsrs; floating Effects and warning-level Effect diagnostics fail. CI type-checks through `check` only.
+- Agents must not use `git ... --no-verify` (or equivalent hook bypass)
 - Blocked by: Pi `.pi/extensions/git-interceptor`, Cursor `.cursor/hooks.json`, Claude Code `.claude/settings.json`
 - Policy source: `scripts/vcs-command-policy.js`
 
@@ -177,10 +165,10 @@ If a hook fails, fix the failure. Do not disable the fence.
 
 ## Source-first Effect / XState work
 
-Before writing, reviewing, or refactoring Effect or XState code, read the installed Effect package's `AGENTS.md` first, for example `packages/core/node_modules/effect/AGENTS.md`. It ships with the installed version, so it is never stale. Then inspect vendored source for the pinned versions. Populate mirrors:
+Before writing, reviewing, or refactoring Effect or XState code, read the installed Effect package's `AGENTS.md` first, for example `node_modules/effect/AGENTS.md`. It ships with the installed version, so it is never stale. Then inspect vendored source for the pinned versions. Populate mirrors:
 
 ```sh
-pnpm vendor:agent-sources
+bun run vendor:agent-sources
 # or
 ./scripts/vendor-agent-sources.sh --refresh
 ```
@@ -193,72 +181,40 @@ Inventory: `.agent_sources/README.md` is generated in the local source mirror an
 - **`@xstate/effect` (v6 Effect bridge)**: `.agent_sources/github.com/statelyai/xstate/packages/xstate-effect/` (`README.md`, `docs/`, `src/*.test.ts`)
 - **Alchemy resources, Cloudflare, AWS**: `.agent_sources/github.com/alchemy-run/alchemy/` and https://alchemy.run/llms.txt
 
-Refs are derived from the workspace pins, so bumping a package and re-running the script keeps them matched. The `pi-effect` tool reads the Effect mirror in place; it needs no link.
-
-Mirrors are reference material, not runtime dependencies. Exclude them from typecheck, test, lint, and format. Do not vendor product-specific corpora in this template.
+Refs are derived from the workspace pins, so bumping a package and re-running the script keeps them matched. Mirrors are reference material, not runtime dependencies. Exclude them from typecheck, test, lint, and format.
 
 ## Source control
 
 Preserve existing work. Inspect status before editing, stage only files changed for the current task, and do not commit generated output, secrets, or populated `.agent_sources/github.com/` trees. Use the repository's existing source-control tool; do not initialize or migrate one without approval. Never pass `--no-verify` to git.
 
-- When `.brain/data/git-snapshot.json` conflicts on a merge, run `pnpm install --frozen-lockfile`, then regenerate it with `pnpm git-snapshot`; never pick a side.
-- Stage the regenerated snapshot with the merge commit and run the full gate on the committed tree.
-- If the gate requires a post-merge refresh, regenerate and add a snapshot-only follow-up with full hooks.
-
-`.shitrat/public-allow.json` tells the ShitRat public-push guard that `.brain/` is public content here, because the site is built from it. A child project owns that file: narrow or delete it the day its `.brain` holds anything that isn't meant to be public.
-
 ## Project law
 
-A child project replaces this section on day one with its own product rules. These rules describe the rat-stack template, not the product in a clone. Keep durable product intent in `VISION.md`.
-
-- One contract, every surface. For Alchemy Domain models, follow the durable-state rule below: the model's Api is its contract. Elsewhere, define schemas and metadata with `defineContract`; bind a server-side handler with `implement` and add the capability to `capabilities`. CLI, HTTP, MCP, RPC, code mode, and WebMCP are projections in `packages/capability`. Do not add a command, route, or tool handler that bypasses its contract.
-- Schemas are the contract. Input, output, and failure are Effect `Schema`; JSON Schema, OpenAPI, and the code-mode declarations are derived from them, never hand-written.
-- Durable state belongs to Alchemy Domain. State that outlives a request and has rules about allowed changes lives in a Domain model. Its aggregates, sagas, and atomic commits own that lifecycle. Its Api is the contract, and Domain's own HTTP, MCP, and CLI projections are its surfaces. A model never duplicates its aggregate in XState, and its Api never gets a second hand-rolled capability layer. Existing systems move to this rule when explicitly scoped; it does not authorize incidental migrations.
+- One contract, every surface. For Alchemy Domain models, follow the durable-state rule below: the model's Api is its contract. Elsewhere, define schemas and metadata with `defineContract`; bind a server-side handler with `implement` and add the capability to `capabilities`. CLI, HTTP, MCP, RPC, and WebMCP are projections in `packages/capability`. Do not add a command, route, or tool handler that bypasses its contract.
+- Schemas are the contract. Input, output, and failure are Effect `Schema`; JSON Schema and OpenAPI are derived from them, never hand-written.
+- Durable state belongs to Alchemy Domain. State that outlives a request and has rules about allowed changes lives in a Domain model. Its aggregates, sagas, and atomic commits own that lifecycle. Its Api is the contract, and Domain's own HTTP, MCP, and CLI projections are its surfaces. A model never duplicates its aggregate in XState, and its Api never gets a second hand-rolled capability layer.
 - In-process lifecycles are machines. Finite modes, retries, and cancellation inside one process live in XState machines started with `createEffectActor`; side effects live in declared `createEffectLogic` actors, never inline. Durable lifecycles follow the Alchemy Domain rule above.
-- The sandbox is a surface, not a bypass. Anything reachable from a code-mode program must be a capability and goes through that capability's schemas and handler.
 - Gardener rule: add a lint rule before cleaning up a bad pattern. Prefer shrinking lint baselines; growth is allowed with a one-line reason in the PR. The routine is `skills/gardener`; before simplifying or replacing a design, run `skills/uncomplect`.
-- Refresh peers, versions, and tiers after every bump of Effect, Alchemy, XState, or `@xstate/effect`. On every gardener pass, refresh peers whose checked date is more than 14 days old. Report stale dates; they never block other gardener work. The repo-native `skills/gardener` pass owns the peers refresh through `skills/find-peers`: check default-branch manifests or lockfiles, record exact versions and checked dates in `.brain/data/peers.json`, and explain tiers with evidence. The content build reads our pins from manifests and filters/sorts that dataset into `.brain/resources/peers.svx`; never hand-edit generated entries. Drift is expected. Preserve every peer; show S through B in the main list and C through F in a collapsed Also seen list. Put the rubric and full ranking at the top of the report for feedback after shipping; no separate approval round is required.
+- Refresh peers, versions, and tiers after every bump of Effect, Alchemy, XState, or `@xstate/effect`.
 - Tautological tests considered harmful.
 - Change-detector tests considered harmful.
 - Do not create regression tests for bug fixes without a genuine gap in behavior testing.
-- Prefer property and model tests over example tests. A domain rule is an `it.prop` over Effect `Arbitrary` inputs; anything with history (sessions, retries, lifecycles) is a model checked over generated command sequences. Keep example tests for seams. Plant a bug before trusting a new property: it must fail. Reference: `packages/events/test/`.
-- Errors are part of the interface. Name the failure, keep its source context, say how to fix it, and fail at the boundary. Fence messages (lint rules, content-build violations, startup failures, deploy refusals, the VCS policy) read `<what>. <why>. Fix: <step>`, and the step names a command, file, or replacement in a code span; `packages/core/test/fixtures/fence-message.ts` is the grammar the fence-message tests check. Build-time code references accumulate every independent failure before emitting assets; drift is a warning, never a fallback.
-- `packages/code-snippets` owns the build-only excerpt pipeline and ports; `/git` and `/shiki` are adapters. Worker graphs must contain neither code-snippets nor Shiki.
-- No comments in code. `no-comments/no-comments` (`scripts/oxlint-plugin-no-comments.ts`) bans them, after Lauren Tan's Dune rule: agents copy comments, and a comment that explains a workaround spreads the workaround. Say it in a name, a type, a test, a commit message, or the Brain. Two kinds survive: tool directives, with the reason inline after `--`, and a one-line `SAFETY:` invariant above a type assertion. TypeScript's `@ts-expect-error`, `@ts-ignore`, and `@ts-nocheck` count as directives here; `typescript/ban-ts-comment` decides which may stay, so write `// @ts-expect-error -- <reason>`. `--fix` deletes prose, so move anything a comment knows into a name, a test, the commit, or the Brain before running it. Plain JS files keep JSDoc blocks made only of type tags (`@param {string} command`), because that is their type syntax; Ultracite's JSDoc description rules are off for the same reason. Credit for borrowed code lives in `PROVENANCE.md`.
-- Diagnostic overrides are targeted and explained: `// @effect-diagnostics-next-line <rule>:off -- <reason>`. File-level overrides exist only at projection boundaries (`packages/capability/src/to-toolkit.ts`, `packages/capability/src/to-code-mode.ts`, `packages/capability/src/to-rpc.ts`) and in process-spawning test files.
-- Lint overrides follow the same rule: `// oxlint-disable-next-line <rule> -- <reason>`. Every type assertion carries a one-line `SAFETY:` comment naming the invariant it relies on. `unicorn/throw-new-error` is off because `Schema.TaggedError(...)` looks like a throw to it. Anti-slop overrides exist only where a type is erased on purpose (the projections in `packages/capability`, the sandbox RPC boundary, the lint plugin's AST walker); anywhere else, parse the value at its boundary with Effect `Schema`.
+- Prefer property and model tests over example tests. A domain rule is an `it.prop` over Effect `Arbitrary` inputs; anything with history (sessions, retries, lifecycles) is a model checked over generated command sequences. Keep example tests for seams. Plant a bug before trusting a new property: it must fail.
+- Errors are part of the interface. Name the failure, keep its source context, say how to fix it, and fail at the boundary. Fence messages (lint rules, startup failures, deploy refusals, the VCS policy) read `<what>. <why>. Fix: <step>`, and the step names a command, file, or replacement in a code span; `packages/fence/test/fixtures/fence-message.ts` is the grammar the fence-message tests check.
+- No comments in code. `no-comments/no-comments` (`scripts/oxlint-plugin-no-comments.ts`) bans them, after Lauren Tan's Dune rule: agents copy comments, and a comment that explains a workaround spreads the workaround. Say it in a name, a type, a test, a commit message, or a doc. Two kinds survive: tool directives, with the reason inline after `--`, and a one-line `SAFETY:` invariant above a type assertion. TypeScript's `@ts-expect-error`, `@ts-ignore`, and `@ts-nocheck` count as directives here; `typescript/ban-ts-comment` decides which may stay, so write `// @ts-expect-error -- <reason>`. `--fix` deletes prose, so move anything a comment knows into a name, a test, or the commit before running it. Plain JS files keep JSDoc blocks made only of type tags. Credit for borrowed code lives in `PROVENANCE.md`.
+- Diagnostic overrides are targeted and explained: `// @effect-diagnostics-next-line <rule>:off -- <reason>`. File-level overrides exist only at projection boundaries (`packages/capability/src/to-rpc.ts`) and in process-spawning test files.
+- Lint overrides follow the same rule: `// oxlint-disable-next-line <rule> -- <reason>`. Every type assertion carries a one-line `SAFETY:` comment naming the invariant it relies on. `unicorn/throw-new-error` is off because `Schema.TaggedError(...)` looks like a throw to it. Anti-slop overrides exist only where a type is erased on purpose (the projections in `packages/capability`, the lint plugin's AST walker); anywhere else, parse the value at its boundary with Effect `Schema`.
 - `no-comments/directive-reason` (`scripts/oxlint-plugin-no-comments.ts`) enforces the reason: every `oxlint-disable*` or `eslint-disable*` comment without text after `--` fails lint.
-- Hot pink is the only accent. `--accent` (#ff1493) marks borders, rules and focus rings; `--accent-text` (#c8006e, 5.7:1 on white; #ff69b4, 6.6:1 on the dark page #181825) is the only pink text. Use it for at most one thing per screen, plus focus. News chrome uses no pink. The allowed selectors cover `:focus-visible` and copy controls; links, headings, tables and tier cells never use it. `apps/site/test/accent.test.ts` holds the allowed selectors.
-- Pins stay exact. A vendored dependency carries a matching `minimumReleaseAgeExclude` entry and a removal rule in `vendor/README.md`.
+- Pins stay exact. A vendored dependency carries a removal rule in `vendor/README.md`.
 
 ## Architecture
 
-A child project replaces this section on day one with its own architecture. Record module boundaries, dependency direction, data ownership, and state-machine seams here. Link deeper docs instead of duplicating them.
-
-- `rat-stack-boundaries/no-core-adapters` keeps provider adapters out of core. Core owns job-shaped ports; adapter packages implement them, and apps provide them at composition. `packages/subscriber-delivery` implements subscriber intake and confirmation; `packages/core/test/boundaries-rule.test.ts` checks the boundary.
-- `rat-stack-boundaries/no-cross-layer-imports` enforces dependency direction: `apps/cli` → `packages/core` → `packages/capability` → Effect/XState. Packages do not import apps; `packages/capability` does not import domain code; `apps/infra` owns its Stack wiring. `core` owns shared contracts and the `inspectFile` handler; each capability's owner keeps its handler beside its data or infrastructure. Core depends on `capability` for `defineContract` and `implement`.
-- `rat-stack-boundaries/no-browser-server-imports` applies to `apps/*/src/features/**` and `apps/*/src/client/**`. Browser modules may import only `@rat-stack/core/contracts`, `@rat-stack/capability/rpc-group`, and `@rat-stack/capability/web-mcp` from these packages; they cannot import handler modules. `rat-stack-boundaries/no-feature-transport` applies to `apps/*/src/features/**`.
-- `rat-stack-boundaries/no-hand-rolled-surface` keeps `Rpc.make`, `RpcGroup.make`, `HttpApi*`, `Tool.make`, and `Toolkit.make` inside `packages/capability`; everything else projects contracts. The same rule reserves `registerTool` for `packages/capability/src/to-web-mcp.ts`. `rat-stack-boundaries/no-browser-globals-on-server` keeps `window`, `document`, `navigator`, and web storage in `apps/*/src/client/**` and `apps/*/src/features/**`.
-- `rat-stack-patterns` (`scripts/oxlint-plugin-patterns.ts`): `contract-binding-matches-name` (`const searchContract = defineContract("search", …)`), `no-module-level-mutable-state` (module `let`/`var` in `apps/*/src` and `packages/*/src` leaks across Worker requests), and `acquire-release-constructs-in-acquire-body` (build pools inside acquire, not before).
-- `packages/core/src/file-inspector.ts` is the reference service shape: a `Context.Service` class whose `make` captures its dependencies so its methods carry no requirements, with `static layer` beside it. `packages/core/src/config-service.ts` derives a service from Effect `Config` (production `layer` reads the ConfigProvider, `configLayer` takes parsed values for tests); `AppConfig` is the instance and mirrors `.env.schema`.
-- `packages/core/src/inspect-machine.ts` is the reference shape for a lifecycle: the machine owns states, declared `createEffectLogic` actors own side effects and typed failures, `join` plus `Effect.orDie` hands the outcome back to Effect. `packages/core/src/contracts.ts` owns `inspectFileContract`; `packages/core/src/inspect-file.ts` implements it and registers the capability.
+- `rat-stack-boundaries/no-cross-layer-imports` enforces dependency direction: `apps/cli` and `apps/server` -> `packages/board` -> `packages/capability` -> Effect/XState. Packages do not import apps; `packages/capability` does not import domain code; `apps/infra` owns its Stack wiring.
+- `rat-stack-boundaries/no-browser-server-imports` applies to `apps/*/src/features/**` and `apps/*/src/client/**`. Browser modules may import only `@mighty-board/board/contracts` and `@mighty-board/capability/rpc-group` from these packages; they cannot import handler modules. `rat-stack-boundaries/no-feature-transport` applies to `apps/*/src/features/**`. The web UI returns in a later slice.
+- `rat-stack-boundaries/no-hand-rolled-surface` keeps `Rpc.make`, `RpcGroup.make`, `HttpApi*`, `Tool.make`, and `Toolkit.make` inside `packages/capability`; everything else projects contracts. `rat-stack-boundaries/no-browser-globals-on-server` keeps `window`, `document`, `navigator`, and web storage in `apps/*/src/client/**` and `apps/*/src/features/**`.
+- `rat-stack-patterns` (`scripts/oxlint-plugin-patterns.ts`): `contract-binding-matches-name`, `no-module-level-mutable-state`, and `acquire-release-constructs-in-acquire-body`, among others.
 - Effect-backed machines start only under `createEffectActor`, never `createActor`. Only actions and actors declared in `setupEffect` contribute to the actor's requirements; the `xstate-effect/no-inline-effect` lint rule enforces the inline cases.
-- `packages/capability/src`: `contract.ts` defines shared contracts; `implement.ts` binds typed handlers and adds approval requirements; `to-command.ts`, `to-http-api.ts`, `to-toolkit.ts`, `to-rpc.ts`, and `to-code-mode.ts` project implemented capabilities. `to-rpc-group.ts` builds the contract-only client group; `to-rpc.ts` derives the server group from those same contracts. `to-web-mcp.ts` registers browser tools from contracts and dispatches through a supplied RPC client. `catalog.ts`, `sandbox-service.ts`, and `sandbox-subprocess.ts` support code mode. `to-code-mode.ts` imports from `to-toolkit.ts`, so MCP is a prerequisite for code mode.
-- Devtools are capabilities: `devtools(capabilities)` adds the `rat_*` capabilities, and a dev composition provides the recording layer from `devtoolsLayer()` through `CallWatch` (`@rat-stack/capability/call-watch`). `implement` reads that ambient reference once per call and surrounds the approval-gated handler, so denied calls are recorded too; the default is a no-op. `CallWatch` observes calls across projections without changing their capability lists. `aroundHandlers` stays as the explicit wrapper over one capability list: drovr uses it for `writeGate` to serialize and audit approval-gated writes. Both compose because `implement` reads `CallWatch` inside the handler that `aroundHandlers` wraps; the gate runs outside the recorder. `rat_call` dispatches through `invokerFor`, the same path code mode uses. Machines report through `watchActor` (`@rat-stack/capability/actor-watch`), a no-op `ActorWatch` reference that the recorder overrides; `rat-stack-patterns/watch-effect-actors` requires the call. `devtools(capabilities, { runAs })` records each call's identity and lets `rat_call` take `as`; the composition root passes `runAsPerson` from `@rat-stack/auth/devtools`, so devtools never imports auth. `rat-stack-boundaries/no-devtools-in-production` keeps `@rat-stack/devtools` and `@rat-stack/auth/devtools` in `apps/*/src/dev/**`, `apps/cli`, and tests, and keeps everything outside an app's `dev/` folder from importing it, so a deployed entry cannot reach `rat_call` or test people. `--devtools` binds `127.0.0.1` only. Plan and tool list: `.brain/archives/projects/rat-devtools.svx`.
-- `apps/cli/src/surfaces.ts` and `apps/cli/src/learn-surfaces.ts` are the only places projections are instantiated; `learn-surfaces.ts` stays devtools-free because the published `ratstack` bin imports it. `apps/cli/src/command.ts` maps them to subcommands; `apps/cli/src/cli.ts` is the composition root that provides `FileInspector` and `NodeServices`, and `apps/cli/src/ratstack.ts` is the composition root for the `ratstack` bin. Both share `learn-layer.ts`.
-- The [README's Keep or cut section](./README.md#keep-or-cut) lists what to delete per surface.
-
-## Wiki writing
-
-Follow [write-a-wiki-page](/skills/write-a-wiki-page) for prose, visuals, code excerpts, and content-build diagnostics.
-
-## Web feature blueprint
-
-Use [`@effect/ui-kit` primitives](/systems/ui-kit) for interactive UI instead of writing focus, keyboard, or ARIA behaviour by hand. Keep native controls when the browser already supplies the behaviour. Find components in [effectcn's `llms.txt`](https://www.effectcn.com/llms.txt) and copy them as written from `/components/<slug>.md`. Tailwind v4 maps their utilities to our CSS tokens. Keep the hot-pink rule; use named tokens instead of arbitrary colour utilities.
-
-`apps/web/src/features/<name>/` holds a thin route and view. It reads the Model and sends Messages; components never handle transport, retries, or process startup. `apps/web/src/client/<name>/` owns the Foldkit program: Model, Messages, `update`, and named `Command.define` definitions. Remote state lives in the Model, as Foldkit `AsyncData` or a `foldkit/experimental` `Query`. The capability in `packages/core` is the shared typed edge, imported by both sides. A cartridge owns durable behavior.
-
-One send follows one path: feature → Message → `update` → named Command → `RpcClient` over the contract's `toRpcGroup` → shared capability → server-side Durable Object or database cartridge. The server stays authoritative. The Command returns a result Message, and `update` folds it into the Model.
+- `packages/capability/src`: `contract.ts` defines shared contracts; `implement.ts` binds typed handlers and adds approval requirements; `to-command.ts`, `to-http-api.ts`, `to-rpc.ts` and `to-mcp-server.ts` project implemented capabilities. `to-rpc-group.ts` builds the contract-only client group; `to-rpc.ts` derives the server group from those same contracts.
+- `apps/cli/src/command.ts` is the command tree over the board contracts; `apps/cli/src/cli.ts` is the composition root.
 
 ## Worker autonomy ladder
 
@@ -276,7 +232,5 @@ Never end a turn "waiting" without a wake. Procedure: `skills/rat-stack-mode/pri
 
 ## Boundaries and sign-off
 
-A child project replaces this section on day one with its own boundaries. This section names changes agents may make directly and changes that need owner approval.
-
-- Safe by default: adding a capability in `packages/core` and wiring it into `capabilities`; new or tightened tests; a targeted diagnostic override with a written reason; README, AGENTS.md, and `.brain/` edits; tightening a lint rule; removing a surface by following Keep or cut; adding or changing a dependency at an exact pin, once a cold `pnpm install --frozen-lockfile` and the full gate pass; any change under `apps/infra`, and `pnpm infra:deploy` once `pnpm infra:plan` shows only the intended diff and the gate passes, followed by `pnpm site:smoke`.
-- Needs owner sign-off: any edit to `oxlint.config.ts`, the diagnostics map in `tsconfig.base.json`, `lefthook.yml`, or `scripts/vcs-command-policy.js` that loosens the fence; `pnpm infra:destroy`, and a deploy whose plan replaces or deletes a resource; widening sandbox permissions or adding a runtime that reaches the network; exposing `serve` or `mcp` beyond localhost; vendoring a package as a `file:` tarball; deleting `.agent_sources/` or `vendor/`.
+- Safe by default: adding a capability in `packages/board` and wiring it into `boardCapabilities`; new or tightened tests; a targeted diagnostic override with a written reason; README, AGENTS.md, and docs edits; tightening a lint rule; adding or changing a dependency at an exact pin, once a cold `rm -rf node_modules && bun install --frozen-lockfile` and the full gate pass; any change under `apps/infra`, and `bun run infra:deploy` once `bun run infra:plan` shows only the intended diff and the gate passes.
+- Needs owner sign-off: any edit to `oxlint.config.ts`, the diagnostics map in `tsconfig.base.json`, `lefthook.yml`, or `scripts/vcs-command-policy.js` that loosens the fence; `bun run infra:destroy`, and a deploy whose plan replaces or deletes a resource; widening permissions or adding a runtime that reaches the network; exposing `serve` or `mcp` beyond localhost; vendoring a package as a `file:` tarball; deleting `.agent_sources/` or `vendor/`.

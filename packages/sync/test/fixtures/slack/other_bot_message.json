@@ -1,0 +1,17 @@
+{
+  "token": "fixture",
+  "team_id": "T0001",
+  "api_app_id": "A0001",
+  "type": "event_callback",
+  "event_id": "Ev006",
+  "event_time": 1727000000,
+  "event": {
+    "type": "message",
+    "subtype": "bot_message",
+    "channel": "C0123",
+    "bot_id": "B555",
+    "text": "build finished",
+    "ts": "1727000040.000600",
+    "event_ts": "1727000040.000600"
+  }
+}

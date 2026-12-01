@@ -1,0 +1,23 @@
+{
+  "token": "fixture",
+  "team_id": "T0001",
+  "api_app_id": "A0001",
+  "type": "event_callback",
+  "event_id": "Ev004",
+  "event_time": 1727000000,
+  "event": {
+    "type": "message",
+    "subtype": "message_deleted",
+    "channel": "C0123",
+    "deleted_ts": "1727000005.000200",
+    "ts": "1727000020.000400",
+    "previous_message": {
+      "type": "message",
+      "user": "U111",
+      "text": "ship it",
+      "ts": "1727000005.000200",
+      "thread_ts": "1727000000.000100"
+    },
+    "event_ts": "1727000020.000400"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "token": "fixture",
+  "team_id": "T0001",
+  "api_app_id": "A0001",
+  "type": "event_callback",
+  "event_id": "Ev001",
+  "event_time": 1727000000,
+  "event": {
+    "type": "message",
+    "channel": "C0123",
+    "user": "U111",
+    "text": "*deploy* is <https://example.test/run|green> for <@U222>",
+    "ts": "1727000000.000100",
+    "event_ts": "1727000000.000100",
+    "channel_type": "channel"
+  }
+}

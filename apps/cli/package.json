@@ -1,35 +1,32 @@
 {
-  "name": "@rat-stack/cli",
+  "name": "@mighty-board/cli",
   "version": "0.1.0",
   "private": true,
   "bin": {
-    "rat-stack": "./bin/rat-stack"
+    "mighty-board": "./bin/mighty-board"
   },
   "type": "module",
   "scripts": {
     "typecheck": "effect-tsrs diagnostics --project tsconfig.json --strict --type-check",
     "typecheck:tsc": "tsc --noEmit -p tsconfig.json",
     "typecheck:fast": "tsrs --noEmit -p tsconfig.json",
-    "test": "vitest run",
-    "build": "tsc -p tsconfig.build.json && vite build -c ratstack.config.ts",
-    "cli": "pnpm run --silent build && node dist/cli.js",
-    "check": "pnpm run typecheck",
-    "pretest": "pnpm run --silent build",
-    "prepublishOnly": "pnpm run build"
+    "test": "bunx --bun vitest run",
+    "build": "tsc -p tsconfig.build.json",
+    "cli": "bun run --silent build && bun dist/cli.js",
+    "check": "bun run typecheck",
+    "pretest": "bun run --silent build"
   },
   "dependencies": {
-    "@effect/platform-node": "4.1.4",
-    "@rat-stack/capability": "workspace:*",
-    "@rat-stack/core": "workspace:*",
-    "@rat-stack/devtools": "workspace:*",
-    "@rat-stack/learn": "workspace:*",
+    "@effect/platform-bun": "4.1.4",
+    "@mighty-board/board": "workspace:*",
+    "@mighty-board/capability": "workspace:*",
+    "@mighty-board/client": "workspace:*",
     "effect": "4.1.4"
   },
   "devDependencies": {
     "@effect/vitest": "4.1.4",
     "@types/node": "24.19.2",
     "typescript": "7.0.2",
-    "vite": "8.3.8",
     "vitest": "5.1.0"
   }
 }

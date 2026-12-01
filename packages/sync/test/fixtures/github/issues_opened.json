@@ -1,0 +1,20 @@
+{
+  "action": "opened",
+  "repository": {
+    "full_name": "acme/web"
+  },
+  "sender": {
+    "login": "ada",
+    "type": "User"
+  },
+  "issue": {
+    "number": 42,
+    "title": "Crash on save",
+    "body": "It crashes.",
+    "user": {
+      "login": "ada",
+      "type": "User"
+    },
+    "created_at": "2024-09-22T10:13:20Z"
+  }
+}

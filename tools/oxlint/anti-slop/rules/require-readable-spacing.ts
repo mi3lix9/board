@@ -75,9 +75,9 @@ export const requireReadableSpacingRule: CreateRule = {
     },
     messages: {
       expectedBlankLine:
-        "Expected blank line before this statement. Blank lines separate declarations and logical statement groups, so a reader can see where one step ends. Fix: insert a blank line, or run `pnpm fix`.",
+        "Expected blank line before this statement. Blank lines separate declarations and logical statement groups, so a reader can see where one step ends. Fix: insert a blank line, or run `bun run fix`.",
       unexpectedBlankLine:
-        "Unexpected blank line before this statement. Short bindings and overloads stay grouped, and a stray blank line splits the group. Fix: delete the blank line, or run `pnpm fix`.",
+        "Unexpected blank line before this statement. Short bindings and overloads stay grouped, and a stray blank line splits the group. Fix: delete the blank line, or run `bun run fix`.",
     },
     schema: [],
   },

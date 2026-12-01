@@ -26,7 +26,7 @@ A check verdict can turn `failure` on the first red job while other jobs still r
 **Example 3: a long local gate.**
 
 ```
-sh -c 'pnpm turbo run check test build --concurrency=4; echo "DONE rc=$?"' > gate.log 2>&1 &
+sh -c 'bunx turbo run check test build --concurrency=4; echo "DONE rc=$?"' > gate.log 2>&1 &
 condition: grep -qE '^DONE rc=[0-9]+$' gate.log
 ```
 
@@ -34,8 +34,7 @@ Write the log to a fresh path for each run. A `DONE rc=` marker from an earlier 
 
 **Failures you fix yourself:**
 
-- `GitSnapshotError ... stale`: refresh the snapshot with `pnpm git-snapshot` after your last commit. Commit only that file, in a snapshot-only commit.
-- Hook failure from `pnpm check` or `pnpm test`: fix the cause. Never use `--no-verify`.
+- Hook failure from `bun run check` or `bun run test`: fix the cause. Never use `--no-verify`.
 - A gate that runs 0 tests is a fail.
 
 **Held by:** the worker autonomy ladder in `AGENTS.md`; review.

@@ -1,0 +1,20 @@
+{
+  "action": "opened",
+  "repository": {
+    "full_name": "acme/web"
+  },
+  "sender": {
+    "login": "ada",
+    "type": "User"
+  },
+  "pull_request": {
+    "number": 7,
+    "title": "Fix save",
+    "body": "Closes #42",
+    "user": {
+      "login": "ada",
+      "type": "User"
+    },
+    "created_at": "2024-09-22T10:20:00Z"
+  }
+}

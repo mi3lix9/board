@@ -1,13 +1,20 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    "types": ["node", "bun"],
     "plugins": [
       {
         "name": "@effect/language-service",
         "allowedUnstableApis": [
+          "@effect/platform-bun/BunHttpServer",
           "@effect/vitest",
           "effect/Arbitrary",
+          "effect/crypto/Digest",
+          "effect/http/FetchHttpClient",
           "effect/http/Headers",
+          "effect/http/HttpClient",
+          "effect/http/HttpClientResponse",
+          "effect/http/HttpServer",
           "effect/http/HttpServerRequest",
           "effect/http/HttpServerResponse",
           "effect/rpc/RpcClient",

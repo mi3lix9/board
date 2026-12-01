@@ -5,9 +5,13 @@
       {
         "name": "@effect/language-service",
         "allowedUnstableApis": [
-          "@effect/platform-node/NodeHttpClient",
-          "@effect/platform-node/NodeHttpServer",
-          "@effect/platform-node/NodeServices",
+          "effect/http/Mime",
+          "effect/encoding/Yaml",
+          "effect/crypto/SecureRandom",
+          "effect/crypto/Digest",
+          "@effect/platform-bun/BunHttpClient",
+          "@effect/platform-bun/BunHttpServer",
+          "@effect/platform-bun/BunServices",
           "@effect/vitest",
           "effect/Arbitrary",
           "effect/FileSystem",

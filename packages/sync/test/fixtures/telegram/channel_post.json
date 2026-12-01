@@ -1,0 +1,18 @@
+{
+  "update_id": 5006,
+  "channel_post": {
+    "message_id": 55,
+    "sender_chat": {
+      "id": -1005678,
+      "title": "News",
+      "type": "channel"
+    },
+    "chat": {
+      "id": -1005678,
+      "title": "News",
+      "type": "channel"
+    },
+    "date": 1727000050,
+    "text": "release notes"
+  }
+}

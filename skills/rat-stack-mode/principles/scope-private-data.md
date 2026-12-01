@@ -6,6 +6,6 @@ Carry only the data the next boundary needs. Redact credentials and remove sensi
 
 **Why:** Logs and derived data can outlive the request that exposed them.
 
-**Example:** `packages/database/src/hyperdrive-postgres.ts` wraps connection strings in `Redacted`. Request capture excludes bodies and sensitive query keys.
+**Example:** Webhook registrations, attachment uploads and inbound payloads are private log events, hidden from feeds.
 
-**Held by:** `Redacted`; `packages/events/test/capture.test.ts`; `apps/site/test/http-privacy.test.ts`.
+**Held by:** `Redacted`; the webhook delivery tests in `apps/server/test`.

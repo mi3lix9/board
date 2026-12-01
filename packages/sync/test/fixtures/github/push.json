@@ -1,0 +1,10 @@
+{
+  "ref": "refs/heads/main",
+  "repository": {
+    "full_name": "acme/web"
+  },
+  "sender": {
+    "login": "ada"
+  },
+  "action": "push"
+}

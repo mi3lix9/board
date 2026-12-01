@@ -7,8 +7,8 @@
       {
         "name": "@effect/language-service",
         "allowedUnstableApis": [
-          "@effect/platform-node/NodeRuntime",
-          "@effect/platform-node/NodeServices",
+          "@effect/platform-bun/BunRuntime",
+          "@effect/platform-bun/BunServices",
           "effect/FileSystem",
           "effect/Path"
         ]

@@ -1,0 +1,27 @@
+{
+  "action": "remove",
+  "type": "Comment",
+  "actor": {
+    "id": "u-ada",
+    "name": "Ada"
+  },
+  "createdAt": "2024-09-22T10:13:20.000Z",
+  "data": {
+    "id": "c-1",
+    "body": "Looks like a race",
+    "issueId": "iss-1",
+    "userId": "u-ada",
+    "issue": {
+      "id": "iss-1",
+      "title": "Login fails",
+      "teamId": "team-eng"
+    },
+    "user": {
+      "id": "u-ada",
+      "name": "Ada"
+    }
+  },
+  "url": "https://linear.app/acme/issue/ENG-1",
+  "webhookTimestamp": 1727000000000,
+  "webhookId": "wh-removeComment"
+}

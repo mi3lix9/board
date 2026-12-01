@@ -93,11 +93,10 @@ Leaves live in the repo; read them from a checkout.
 
 ## Playbooks
 
-Match every applicable playbook; a capability with new persistence matches capability and store playbooks. Open each match and copy its steps into the todo list before task-specific steps. For unnumbered skills, copy action lists; keep skipped steps as `skip: <reason>`. Finish with each matching playbook's report requirements.
+Match every applicable playbook; a capability with a lifecycle matches capability and machine playbooks. Open each match and copy its steps into the todo list before task-specific steps. For unnumbered skills, copy action lists; keep skipped steps as `skip: <reason>`. Finish with each matching playbook's report requirements.
 
 - New action: [add-a-capability](/skills/add-a-capability).
 - States, retries, or cancellation: [add-a-lifecycle-machine](/skills/add-a-lifecycle-machine).
-- New persistence: [add-a-store](/skills/add-a-store).
 - Existing email list or sending cutover: [onboard-a-list](/skills/onboard-a-list).
 - Public prose or skill pages: [write-a-wiki-page](/skills/write-a-wiki-page).
 - Security audit: [security-audit](/skills/security-audit), with the [rat-stack boundary map](https://github.com/joelhooks/rat-stack/blob/main/skills/security-audit/RAT-STACK.md).
@@ -105,8 +104,6 @@ Match every applicable playbook; a capability with new persistence matches capab
 - Stateful design, replacement, or read-model design: [uncomplect](/skills/uncomplect).
 - Pins, recurring bad patterns, or repository maintenance: [gardener](/skills/gardener).
 - Peer research or shared dependency updates: [find-peers](/skills/find-peers).
-- Cloud resources or unfamiliar deployment wiring: [learn-alchemy](/skills/learn-alchemy).
-- Unfamiliar stack integration: [learn-rat-stack](/skills/learn-rat-stack).
 - Crashes, flaky tests, wrong output, or slow runs: [investigate-a-failure](/skills/investigate-a-failure).
 
 `write-a-query`, `add-a-read-model`, and `explore-limits` are planned. Use applicable leaves and existing playbooks; identify uncovered steps explicitly.

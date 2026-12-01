@@ -1,0 +1,27 @@
+{
+  "action": "create",
+  "type": "Comment",
+  "actor": {
+    "id": "u-ada",
+    "name": "Ada"
+  },
+  "createdAt": "2024-09-22T10:13:20.000Z",
+  "data": {
+    "id": "c-3",
+    "body": "**claude via ada**\n\nhi",
+    "issueId": "iss-1",
+    "userId": "u-app",
+    "issue": {
+      "id": "iss-1",
+      "title": "Login fails",
+      "teamId": "team-eng"
+    },
+    "user": {
+      "id": "u-app",
+      "name": "Board"
+    }
+  },
+  "url": "https://linear.app/acme/issue/ENG-1",
+  "webhookTimestamp": 1727000000000,
+  "webhookId": "wh-createComment"
+}

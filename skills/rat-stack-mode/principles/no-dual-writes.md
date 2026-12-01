@@ -6,6 +6,6 @@ Write the authoritative fact once. Derive other copies from committed data with 
 
 **Why:** Partial failure can leave independently written copies inconsistent.
 
-**Example:** `packages/database/src/run-log-vendor.ts` exhaustively selects one backend; it does not insert each run into both vendors.
+**Example:** The board writes one ordered event log; the UI view model and Postgres projections fold from it and never take a second write.
 
-**Held by:** `DatabaseVendorResource` and `Match.exhaustive` select one vendor; `add-a-store`, step 1; review for cross-store duplication.
+**Held by:** Review for cross-store duplication.

@@ -1,0 +1,19 @@
+{
+  "update_id": 5007,
+  "message": {
+    "message_id": 60,
+    "from": {
+      "id": 123456,
+      "is_bot": true,
+      "first_name": "Board",
+      "username": "board_bot"
+    },
+    "chat": {
+      "id": -1001234,
+      "title": "Eng",
+      "type": "supergroup"
+    },
+    "date": 1727000060,
+    "text": "claude via ada"
+  }
+}

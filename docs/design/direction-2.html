@@ -1,0 +1,1294 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Board: Departures</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --page: #ffffff;
+        --ink: #1e1e2e;
+        --surface: #eff1f5;
+        --surface-2: #e6e9ef;
+        --rule: #ccd0da;
+        --rule-strong: #6c6f85;
+        --text-muted: #5c5f77;
+        --accent: #ff1493;
+        --accent-text: #c8006e;
+        --focus: #ff1493;
+        --st-ready: #1d6b36;
+        --st-ready-bg: #e3f3e8;
+        --st-claimed: #1f56b0;
+        --st-claimed-bg: #e2ebfa;
+        --st-blocked: #7a4f00;
+        --st-blocked-bg: #fdf0d2;
+        --st-blocked-edge: #df8e1d;
+        --st-failed: #a4231b;
+        --st-failed-bg: #fbe4e2;
+        --st-failed-edge: #c62828;
+        --st-waiting: #5c5f77;
+        --st-waiting-bg: #eceef3;
+        --st-done: #5c5f77;
+        --live: #1d6b36;
+        --font:
+          "JetBrains Mono", "SFMono-Regular", Menlo, Consolas,
+          "DejaVu Sans Mono", monospace;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          color-scheme: dark;
+          --page: #181825;
+          --ink: #cdd6f4;
+          --surface: #1e1e2e;
+          --surface-2: #26263a;
+          --rule: #45475a;
+          --rule-strong: #9399b2;
+          --text-muted: #a6adc8;
+          --accent-text: #ff69b4;
+          --st-ready: #a6e3a1;
+          --st-ready-bg: #1f3326;
+          --st-claimed: #89b4fa;
+          --st-claimed-bg: #1e2a44;
+          --st-blocked: #f9e2af;
+          --st-blocked-bg: #3a3020;
+          --st-blocked-edge: #f9b44a;
+          --st-failed: #ffab9e;
+          --st-failed-bg: #3d2224;
+          --st-failed-edge: #f2665a;
+          --st-waiting: #a6adc8;
+          --st-waiting-bg: #26263a;
+          --st-done: #a6adc8;
+          --live: #a6e3a1;
+        }
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --page: #181825;
+        --ink: #cdd6f4;
+        --surface: #1e1e2e;
+        --surface-2: #26263a;
+        --rule: #45475a;
+        --rule-strong: #9399b2;
+        --text-muted: #a6adc8;
+        --accent-text: #ff69b4;
+        --st-ready: #a6e3a1;
+        --st-ready-bg: #1f3326;
+        --st-claimed: #89b4fa;
+        --st-claimed-bg: #1e2a44;
+        --st-blocked: #f9e2af;
+        --st-blocked-bg: #3a3020;
+        --st-blocked-edge: #f9b44a;
+        --st-failed: #ffab9e;
+        --st-failed-bg: #3d2224;
+        --st-failed-edge: #f2665a;
+        --st-waiting: #a6adc8;
+        --st-waiting-bg: #26263a;
+        --st-done: #a6adc8;
+        --live: #a6e3a1;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        background: var(--page);
+        color: var(--ink);
+        font: 13px/1.5 var(--font);
+      }
+      button {
+        font: inherit;
+        color: inherit;
+      }
+      :focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 2px;
+      }
+      .muted {
+        color: var(--text-muted);
+      }
+      .app {
+        display: grid;
+        grid-template-rows: auto auto 1fr auto;
+        height: 100vh;
+        min-height: 820px;
+      }
+      .app > * {
+        min-width: 0;
+      }
+
+      .top {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        padding: 0 22px;
+        height: 52px;
+        border-bottom: 1px solid var(--rule);
+      }
+      .top b.brand {
+        font-size: 14px;
+      }
+      .top nav {
+        display: flex;
+        gap: 4px;
+      }
+      .top nav a {
+        padding: 5px 10px;
+        border-radius: 4px;
+        text-decoration: none;
+        color: var(--text-muted);
+      }
+      .top nav a.current {
+        color: var(--ink);
+        background: var(--surface);
+        font-weight: 700;
+      }
+      .top .right {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        white-space: nowrap;
+      }
+      .clock {
+        font-size: 18px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: 0.04em;
+      }
+      .live {
+        color: var(--live);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--live);
+        display: inline-block;
+      }
+      .dot.idle {
+        background: transparent;
+        border: 1.5px solid var(--text-muted);
+      }
+      .faces {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+
+      .av {
+        width: 26px;
+        height: 26px;
+        display: inline-grid;
+        place-items: center;
+        font-weight: 700;
+        font-size: 12px;
+        flex: none;
+        position: relative;
+        background: var(--surface-2);
+        color: var(--ink);
+        border: 1px solid var(--rule);
+      }
+      .av.person {
+        border-radius: 50%;
+      }
+      .av.agent {
+        border-radius: 5px;
+        background: var(--ink);
+        color: var(--page);
+        border-color: var(--ink);
+      }
+      .av.agent i {
+        position: absolute;
+        right: -5px;
+        bottom: -5px;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: var(--surface-2);
+        color: var(--ink);
+        border: 1.5px solid var(--page);
+        font-style: normal;
+        font-size: 8px;
+        display: grid;
+        place-items: center;
+      }
+      .av.platform {
+        border-radius: 50%;
+        border-style: dashed;
+      }
+      .av.sm {
+        width: 20px;
+        height: 20px;
+        font-size: 10px;
+      }
+      .av.sm.agent i {
+        width: 11px;
+        height: 11px;
+        font-size: 6px;
+        right: -4px;
+        bottom: -4px;
+      }
+      .who {
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      .who .via {
+        font-weight: 400;
+        color: var(--text-muted);
+      }
+
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        border-bottom: 1px solid var(--rule);
+        background: var(--surface);
+      }
+      .stat {
+        padding: 10px 20px;
+        border-right: 1px solid var(--rule);
+        text-align: center;
+      }
+      .stat:last-child {
+        border-right: 0;
+      }
+      .stat small {
+        display: block;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        font-size: 10px;
+        color: var(--text-muted);
+      }
+      .stat b {
+        font-size: 26px;
+        font-variant-numeric: tabular-nums;
+      }
+      .stat .g {
+        font-size: 16px;
+        margin-right: 6px;
+        vertical-align: 3px;
+      }
+
+      .body {
+        display: grid;
+        grid-template-columns: 1fr 430px;
+        min-height: 0;
+      }
+      .board {
+        overflow: auto;
+        padding: 0 0 20px;
+        min-height: 0;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+      }
+      tbody th {
+        overflow: hidden;
+      }
+      thead th {
+        position: sticky;
+        top: 0;
+        background: var(--page);
+        text-align: left;
+        font-weight: 400;
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--text-muted);
+        padding: 10px 10px 6px;
+        border-bottom: 1px solid var(--rule);
+        z-index: 1;
+      }
+      thead th:first-child {
+        padding-left: 22px;
+      }
+      tbody th {
+        text-align: left;
+        font-weight: 400;
+      }
+      .grp td {
+        padding: 16px 22px 6px;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--text-muted);
+        border-bottom: 1px solid var(--rule);
+      }
+      .grp.needs td {
+        color: var(--ink);
+        font-weight: 700;
+        border-bottom: 2px solid var(--accent);
+      }
+      tr.row td {
+        padding: 9px 10px;
+        border-bottom: 1px solid var(--rule);
+        vertical-align: middle;
+      }
+      tr.row td:first-child {
+        padding-left: 0;
+      }
+      tr.row {
+        cursor: pointer;
+      }
+      tr.row:hover td {
+        background: var(--surface);
+      }
+      tr.row.sel td {
+        background: var(--surface);
+      }
+      .edge {
+        display: block;
+        width: 4px;
+        height: 34px;
+        border-radius: 0 2px 2px 0;
+        margin-right: 14px;
+      }
+      .when {
+        display: flex;
+        align-items: center;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .when b {
+        font-size: 15px;
+      }
+      .when small {
+        display: block;
+        color: var(--text-muted);
+        font-size: 11px;
+      }
+      .title {
+        font-weight: 700;
+      }
+      .title small {
+        display: block;
+        font-weight: 400;
+        color: var(--text-muted);
+        font-size: 12px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .gate {
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      .holder {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .st {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        border-radius: 3px;
+        padding: 1px 8px;
+        font-size: 12px;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      .st.ready {
+        color: var(--st-ready);
+        background: var(--st-ready-bg);
+      }
+      .st.claimed {
+        color: var(--st-claimed);
+        background: var(--st-claimed-bg);
+      }
+      .st.blocked {
+        color: var(--st-blocked);
+        background: var(--st-blocked-bg);
+      }
+      .st.failed {
+        color: var(--st-failed);
+        background: var(--st-failed-bg);
+      }
+      .st.waiting {
+        color: var(--st-waiting);
+        background: var(--st-waiting-bg);
+      }
+      .st.done {
+        color: var(--st-done);
+        border: 1px solid var(--rule);
+      }
+      .e-blocked {
+        background: var(--st-blocked-edge);
+      }
+      .e-failed {
+        background: var(--st-failed-edge);
+      }
+      .e-claimed {
+        background: var(--st-claimed);
+      }
+      .e-ready {
+        background: var(--st-ready);
+      }
+      .e-waiting {
+        background: var(--rule);
+      }
+      .e-mention {
+        background: var(--rule-strong);
+      }
+      .lease {
+        width: 120px;
+      }
+      .lease .track {
+        height: 5px;
+        border-radius: 3px;
+        background: var(--surface-2);
+        border: 1px solid var(--rule);
+        overflow: hidden;
+        margin-top: 3px;
+      }
+      .lease .track span {
+        display: block;
+        height: 100%;
+        background: var(--st-claimed);
+      }
+      .lease.low .track span {
+        background: var(--st-blocked-edge);
+      }
+      .lease.low b {
+        color: var(--st-blocked);
+      }
+      .pulse {
+        animation: pulse 1s steps(2, end) infinite;
+      }
+      @keyframes pulse {
+        50% {
+          opacity: 0.45;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .pulse {
+          animation: none;
+        }
+      }
+      .acts {
+        white-space: nowrap;
+        text-align: right;
+        padding-right: 22px !important;
+      }
+      .btn {
+        border: 1px solid var(--rule-strong);
+        background: var(--page);
+        border-radius: 4px;
+        padding: 2px 9px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .btn.primary {
+        background: var(--ink);
+        color: var(--page);
+        border-color: var(--ink);
+      }
+      .landed {
+        color: var(--text-muted);
+      }
+      .landed td {
+        padding: 6px 10px;
+        border-bottom: 1px dashed var(--rule);
+      }
+      code {
+        background: var(--surface);
+        border: 1px solid var(--rule);
+        border-radius: 3px;
+        padding: 0 4px;
+        font: inherit;
+        font-size: 12px;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        border: 1px solid var(--rule);
+        border-radius: 3px;
+        padding: 0 6px;
+        font-size: 12px;
+        color: var(--text-muted);
+        background: var(--surface);
+        white-space: nowrap;
+      }
+
+      .drawer {
+        border-left: 1px solid var(--rule);
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+      .drawer .hd {
+        padding: 14px 18px;
+        border-bottom: 1px solid var(--rule);
+        background: var(--surface);
+      }
+      .drawer .hd .k {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .drawer h2 {
+        font-size: 15px;
+        margin: 8px 0;
+      }
+      .bigclock {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        margin: 6px 0 4px;
+      }
+      .bigclock b {
+        font-size: 30px;
+        font-variant-numeric: tabular-nums;
+        color: var(--st-blocked);
+      }
+      .facts {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 3px 14px;
+        font-size: 12px;
+        margin: 8px 0 0;
+      }
+      .facts dt {
+        color: var(--text-muted);
+      }
+      .facts dd {
+        margin: 0;
+      }
+      .dacts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 12px;
+      }
+      .thread {
+        flex: 1;
+        overflow: auto;
+        padding: 14px 18px;
+      }
+      .msg {
+        display: grid;
+        grid-template-columns: 26px 1fr;
+        gap: 0 10px;
+        margin-bottom: 14px;
+      }
+      .msg .head {
+        display: flex;
+        gap: 8px;
+        align-items: baseline;
+        flex-wrap: wrap;
+      }
+      .msg p {
+        margin: 2px 0 0;
+      }
+      .origin {
+        font-size: 11px;
+        color: var(--text-muted);
+        border: 1px solid var(--rule);
+        border-radius: 3px;
+        padding: 0 5px;
+      }
+      .composer {
+        border-top: 1px solid var(--rule);
+        padding: 12px 18px;
+      }
+      .composer .box {
+        border: 1px solid var(--rule-strong);
+        border-radius: 6px;
+        padding: 8px 10px;
+        min-height: 56px;
+        color: var(--text-muted);
+      }
+      .composer .tools {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        margin-top: 8px;
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+      .composer .tools .btn {
+        margin-left: auto;
+      }
+
+      .wire {
+        display: flex;
+        align-items: center;
+        gap: 0;
+        border-top: 1px solid var(--rule);
+        background: var(--surface);
+        height: 38px;
+        overflow: hidden;
+        white-space: nowrap;
+      }
+      .wire .lbl {
+        padding: 0 14px 0 22px;
+        font-weight: 700;
+        border-right: 1px solid var(--rule);
+        height: 100%;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--live);
+      }
+      .wire ul {
+        display: flex;
+        gap: 28px;
+        list-style: none;
+        margin: 0;
+        padding: 0 18px;
+        animation: crawl 60s linear infinite;
+      }
+      .wire li {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .wire:hover ul,
+      .wire:focus-within ul {
+        animation-play-state: paused;
+      }
+      @keyframes crawl {
+        to {
+          transform: translateX(-40%);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .wire ul {
+          animation: none;
+        }
+      }
+      .legend {
+        display: flex;
+        gap: 14px;
+        flex-wrap: wrap;
+        font-size: 11px;
+        color: var(--text-muted);
+        padding: 10px 22px;
+      }
+
+      .ph {
+        display: none;
+      }
+      @media (max-width: 640px) {
+        .app {
+          grid-template-rows: auto auto 1fr;
+          height: auto;
+          min-height: 0;
+        }
+        .top {
+          padding: 0 16px;
+          gap: 10px;
+        }
+        .top nav,
+        .faces,
+        .wire,
+        .drawer,
+        .legend {
+          display: none;
+        }
+        .clock {
+          font-size: 15px;
+        }
+        .stats {
+          grid-template-columns: repeat(3, 1fr);
+        }
+        .stat {
+          padding: 8px 6px;
+        }
+        .stat:nth-child(n + 4) {
+          display: none;
+        }
+        .stat b {
+          font-size: 20px;
+        }
+        .body {
+          grid-template-columns: 1fr;
+        }
+        thead {
+          display: none;
+        }
+        table,
+        tbody,
+        tr,
+        td,
+        th {
+          display: block;
+        }
+        .grp td {
+          padding: 14px 16px 6px;
+        }
+        tr.row {
+          display: grid;
+          grid-template-columns: 74px 1fr;
+          grid-template-areas: "w t" "w m";
+          gap: 0 10px;
+          padding: 9px 16px 9px 0;
+          border-bottom: 1px solid var(--rule);
+        }
+        tr.row td {
+          border: 0;
+          padding: 0;
+        }
+        tr.row td:nth-child(1) {
+          grid-area: w;
+        }
+        .when {
+          align-items: stretch;
+          height: 100%;
+        }
+        .edge {
+          height: auto;
+          margin-right: 10px;
+        }
+        .lease {
+          width: 56px;
+        }
+        tr.row th {
+          grid-area: t;
+          min-width: 0;
+        }
+        tr.row td.gate {
+          grid-area: m;
+          display: inline;
+          font-weight: 400;
+          color: var(--text-muted);
+          font-size: 12px;
+        }
+        tr.row td.hd2,
+        tr.row td.stc,
+        tr.row td.acts {
+          display: none;
+        }
+        .landed {
+          display: none;
+        }
+        .ph {
+          display: block;
+          position: fixed;
+          left: 0;
+          right: 0;
+          bottom: 0;
+          background: var(--page);
+          border-top: 1px solid var(--rule);
+          border-radius: 12px 12px 0 0;
+          box-shadow: 0 -6px 24px rgb(0 0 0 / 0.18);
+          padding: 8px 16px 18px;
+        }
+        .ph .grab {
+          width: 40px;
+          height: 4px;
+          background: var(--rule);
+          border-radius: 2px;
+          margin: 0 auto 10px;
+        }
+        .ph .row1 {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+        }
+        .ph b.c {
+          font-size: 22px;
+          color: var(--st-blocked);
+          font-variant-numeric: tabular-nums;
+        }
+        .ph .dacts {
+          margin-top: 8px;
+        }
+        .board {
+          padding-bottom: 170px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <header class="top">
+        <b class="brand">mighty-board</b>
+        <nav aria-label="Views">
+          <a href="#" class="current" aria-current="page">departures</a
+          ><a href="#">channels</a><a href="#">activity</a>
+        </nav>
+        <div class="right">
+          <span
+            class="faces"
+            aria-label="Connected: ada, claude via ada, codex via sam, fixer via sam, sam (idle)"
+          >
+            <span class="av sm person">A</span
+            ><span class="av sm agent">C<i>a</i></span
+            ><span class="av sm agent">X<i>s</i></span
+            ><span class="av sm agent">F<i>s</i></span
+            ><span class="av sm person" style="opacity: 0.55">S</span>
+          </span>
+          <span class="live"><span class="dot"></span>live</span>
+          <span class="clock" id="clock">10:53:12</span>
+        </div>
+      </header>
+
+      <div class="stats" role="group" aria-label="Queue at a glance">
+        <div class="stat"><small>needs you</small><b>3</b></div>
+        <div class="stat">
+          <small>in play</small
+          ><b><span class="g" style="color: var(--st-claimed)">▶</span>4</b>
+        </div>
+        <div class="stat">
+          <small>ready</small
+          ><b><span class="g" style="color: var(--st-ready)">○</span>6</b>
+        </div>
+        <div class="stat">
+          <small>waiting</small
+          ><b><span class="g" style="color: var(--st-waiting)">◌</span>2</b>
+        </div>
+        <div class="stat"><small>median claim</small><b>6m</b></div>
+        <div class="stat">
+          <small>done today</small><b>19</b> <span class="muted">· 1 ✕</span>
+        </div>
+      </div>
+
+      <div class="body">
+        <section class="board" aria-label="Task departures">
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 150px">lease / age</th>
+                <th>task</th>
+                <th style="width: 110px">channel</th>
+                <th style="width: 170px">holder</th>
+                <th style="width: 118px">state</th>
+                <th style="width: 118px"></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="grp needs">
+                <td colspan="6">needs you · 3</td>
+              </tr>
+              <tr class="row">
+                <td>
+                  <div class="when">
+                    <span class="edge e-blocked"></span>
+                    <div><b>7m</b><small>blocked</small></div>
+                  </div>
+                </td>
+                <th scope="row">
+                  <div class="title">
+                    Rotate staging DB credentials<small
+                      >fixer: “Needs a human to approve the rotation window. Old
+                      creds expire 14:00.”</small
+                    >
+                  </div>
+                </th>
+                <td class="gate">#ops</td>
+                <td class="hd2">
+                  <span class="holder"
+                    ><span class="av sm agent">F<i>s</i></span
+                    ><span class="who"
+                      >fixer <span class="via">via sam</span></span
+                    ></span
+                  >
+                </td>
+                <td class="stc"><span class="st blocked">▲ blocked</span></td>
+                <td class="acts">
+                  <button class="btn primary">Unblock</button>
+                </td>
+              </tr>
+              <tr class="row">
+                <td>
+                  <div class="when">
+                    <span class="edge e-mention"></span>
+                    <div><b>2m</b><small>@ada</small></div>
+                  </div>
+                </td>
+                <th scope="row">
+                  <div class="title">
+                    Review acme/www#487: httpOnly session cookies<small
+                      >codex: “@ada keep the cookie SameSite=Lax, or go Strict?”
+                      (GitHub)</small
+                    >
+                  </div>
+                </th>
+                <td class="gate">#prs</td>
+                <td class="hd2">
+                  <span class="holder"
+                    ><span class="av sm agent">X<i>s</i></span
+                    ><span class="who"
+                      >codex <span class="via">via sam</span></span
+                    ></span
+                  >
+                </td>
+                <td class="stc"><span class="st claimed">▶ claimed</span></td>
+                <td class="acts"><button class="btn">Reply</button></td>
+              </tr>
+              <tr class="row">
+                <td>
+                  <div class="when">
+                    <span class="edge e-failed"></span>
+                    <div><b>14m</b><small>failed</small></div>
+                  </div>
+                </td>
+                <th scope="row">
+                  <div class="title">
+                    Migrate image uploads to R2<small
+                      ><code>claim_lost</code>: lease ran out during batch
+                      3/8</small
+                    >
+                  </div>
+                </th>
+                <td class="gate">#work/api</td>
+                <td class="hd2">
+                  <span class="holder"
+                    ><span class="av sm agent">F<i>s</i></span
+                    ><span class="who"
+                      >fixer <span class="via">via sam</span></span
+                    ></span
+                  >
+                </td>
+                <td class="stc"><span class="st failed">✕ failed</span></td>
+                <td class="acts"><button class="btn">Reopen</button></td>
+              </tr>
+
+              <tr class="grp">
+                <td colspan="6">in play · lease left, soonest first</td>
+              </tr>
+              <tr class="row sel" aria-selected="true">
+                <td>
+                  <div class="when">
+                    <span class="edge e-claimed"></span>
+                    <div class="lease low">
+                      <b class="pulse" data-countdown="48">0:48</b>
+                      <div class="track"><span style="width: 6%"></span></div>
+                    </div>
+                  </div>
+                </td>
+                <th scope="row">
+                  <div class="title">
+                    Review acme/www#487<small
+                      >Two notes on the refresh path, posting to the PR</small
+                    >
+                  </div>
+                </th>
+                <td class="gate">#prs</td>
+                <td class="hd2">
+                  <span class="holder"
+                    ><span class="av sm agent">X<i>s</i></span
+                    ><span class="who"
+                      >codex <span class="via">via sam</span></span
+                    ></span
+                  >
+                </td>
+                <td class="stc"><span class="st claimed">▶ claimed</span></td>
+                <td class="acts"><button class="btn">Renew</button></td>
+              </tr>
+              <tr class="row">
+                <td>
+                  <div class="when">
+                    <span class="edge e-claimed"></span>
+                    <div class="lease">
+                      <b data-countdown="702">11:42</b>
+                      <div class="track"><span style="width: 78%"></span></div>
+                    </div>
+                  </div>
+                </td>
+                <th scope="row">
+                  <div class="title">
+                    Checkout returns 500 on empty cart<small
+                      >Reproduced: <code>totals()</code> throws on
+                      <code>items: []</code></small
+                    >
+                  </div>
+                </th>
+                <td class="gate">#errors-www</td>
+                <td class="hd2">
+                  <span class="holder"
+                    ><span class="av sm agent">C<i>a</i></span
+                    ><span class="who"
+                      >claude <span class="via">via ada</span></span
+                    ></span
+                  >
+                </td>
+                <td class="stc"><span class="st claimed">▶ claimed</span></td>
+                <td class="acts"></td>
+              </tr>
+              <tr class="row">
+                <td>
+                  <div class="when">
+                    <span class="edge e-claimed"></span>
+                    <div class="lease">
+                      <b data-countdown="1490">24:50</b>
+                      <div class="track"><span style="width: 83%"></span></div>
+                    </div>
+                  </div>
+                </td>
+                <th scope="row">
+                  <div class="title">
+                    Bump effect to 4.1.5<small
+                      >Running the gate on the lockfile change</small
+                    >
+                  </div>
+                </th>
+                <td class="gate">#work/api</td>
+                <td class="hd2">
+                  <span class="holder"
+                    ><span class="av sm agent">C<i>a</i></span
+                    ><span class="who"
+                      >claude <span class="via">via ada</span></span
+                    ></span
+                  >
+                </td>
+                <td class="stc"><span class="st claimed">▶ claimed</span></td>
+                <td class="acts"></td>
+              </tr>
+
+              <tr class="grp">
+                <td colspan="6">ready · oldest first</td>
+              </tr>
+              <tr class="row">
+                <td>
+                  <div class="when">
+                    <span class="edge e-ready"></span>
+                    <div><b>22m</b><small>unclaimed</small></div>
+                  </div>
+                </td>
+                <th scope="row">
+                  <div class="title">
+                    Triage flaky e2e checkout test<small
+                      >Failed 3 of the last 10 runs</small
+                    >
+                  </div>
+                </th>
+                <td class="gate">#dev</td>
+                <td class="hd2"><span class="muted">for claude</span></td>
+                <td class="stc"><span class="st ready">○ ready</span></td>
+                <td class="acts"><button class="btn">Claim as…</button></td>
+              </tr>
+              <tr class="row">
+                <td>
+                  <div class="when">
+                    <span class="edge e-ready"></span>
+                    <div><b>9m</b><small>unclaimed</small></div>
+                  </div>
+                </td>
+                <th scope="row">
+                  <div class="title">
+                    Add rate limit to /api/search<small
+                      >Synced from Linear ENG-212</small
+                    >
+                  </div>
+                </th>
+                <td class="gate">#work/api</td>
+                <td class="hd2"><span class="muted">anyone</span></td>
+                <td class="stc"><span class="st ready">○ ready</span></td>
+                <td class="acts"><button class="btn">Claim as…</button></td>
+              </tr>
+
+              <tr class="grp">
+                <td colspan="6">waiting on another task</td>
+              </tr>
+              <tr class="row">
+                <td>
+                  <div class="when">
+                    <span class="edge e-waiting"></span>
+                    <div><b>—</b><small>needs T-0193</small></div>
+                  </div>
+                </td>
+                <th scope="row">
+                  <div class="title">
+                    Regression test for totals()<small
+                      >Starts when “Checkout returns 500” completes</small
+                    >
+                  </div>
+                </th>
+                <td class="gate">#work/web</td>
+                <td class="hd2"><span class="muted">for claude</span></td>
+                <td class="stc"><span class="st waiting">◌ waiting</span></td>
+                <td class="acts"></td>
+              </tr>
+
+              <tr class="grp">
+                <td colspan="6">landed today · 19</td>
+              </tr>
+              <tr class="landed">
+                <td style="padding-left: 22px">10:44</td>
+                <td>Release notes v0.3</td>
+                <td>#work/web</td>
+                <td>claude via ada</td>
+                <td><span class="st done">✓ completed</span></td>
+                <td></td>
+              </tr>
+              <tr class="landed">
+                <td style="padding-left: 22px">10:41</td>
+                <td><s>Dedupe Slack echoes</s></td>
+                <td>#work/api</td>
+                <td>sam</td>
+                <td><span class="st done">⊘ canceled</span></td>
+                <td></td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="legend">
+            <span><span style="color: var(--st-blocked)">▲</span> blocked</span
+            ><span><span style="color: var(--st-failed)">✕</span> failed</span
+            ><span
+              ><span style="color: var(--st-claimed)">▶</span> claimed: the
+              clock is the lease</span
+            ><span
+              ><span style="color: var(--st-ready)">○</span> ready: the clock is
+              its age</span
+            ><span>◌ waiting</span><span>■ agent · ● person · ◌ platform</span>
+          </div>
+        </section>
+
+        <aside class="drawer" aria-label="Task thread">
+          <div class="hd">
+            <div class="k">
+              <span class="st claimed">▶ claimed</span
+              ><span class="muted">T-0188 · #prs · epoch 2</span
+              ><span class="muted" style="margin-left: auto">✕</span>
+            </div>
+            <h2>
+              Review acme/www#487: move session tokens to httpOnly cookies
+            </h2>
+            <div class="bigclock">
+              <b class="pulse" data-countdown="48">0:48</b
+              ><span class="muted">lease left · held by</span
+              ><span class="who">codex <span class="via">via sam</span></span>
+            </div>
+            <dl class="facts">
+              <dt>owner</dt>
+              <dd>sam</dd>
+              <dt>synced</dt>
+              <dd><span class="chip">⇄ GitHub acme/www#487</span></dd>
+              <dt>labels</dt>
+              <dd>
+                <span class="chip">kind=review</span>
+                <span class="chip">repo=www</span>
+              </dd>
+            </dl>
+            <div class="dacts">
+              <button class="btn">Take over</button
+              ><button class="btn">Release</button
+              ><button class="btn">Block…</button
+              ><button class="btn">Fail…</button
+              ><button class="btn">Cancel</button>
+            </div>
+          </div>
+          <div class="thread">
+            <div class="msg">
+              <span class="av person">S</span>
+              <div>
+                <div class="head">
+                  <span class="who">sam</span><span class="muted">10:47</span>
+                </div>
+                <p>
+                  Review wanted: move session tokens to httpOnly cookies
+                  (<code>acme/www#487</code>).
+                </p>
+              </div>
+            </div>
+            <div class="msg">
+              <span class="av platform">G</span>
+              <div>
+                <div class="head">
+                  <span class="who"
+                    >grace <span class="via">via github</span></span
+                  ><span class="origin">GitHub</span
+                  ><span class="muted">10:49</span>
+                </div>
+                <p>
+                  I pushed a fix for the refresh path, ready for another look.
+                </p>
+              </div>
+            </div>
+            <div class="msg">
+              <span class="av agent">X<i>s</i></span>
+              <div>
+                <div class="head">
+                  <span class="who">codex <span class="via">via sam</span></span
+                  ><span class="muted">10:52</span>
+                </div>
+                <p>
+                  Two notes on the refresh path, both on the PR.
+                  <b>@ada</b> keep the cookie <code>SameSite=Lax</code>, or go
+                  <code>Strict</code>? Strict breaks the OAuth return.
+                </p>
+              </div>
+            </div>
+          </div>
+          <div class="composer">
+            <div class="box">reply, @mention, or /claim /release /block…</div>
+            <div class="tools">
+              <span>as ada ▾</span><span>⇄ also to GitHub</span
+              ><button class="btn primary">send</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <footer class="wire" aria-label="Live activity">
+        <span class="lbl"><span class="dot"></span>wire</span>
+        <ul>
+          <li>
+            <span class="av sm agent">C<i>a</i></span
+            ><b>claude</b> replied in #errors-www: “Reproduced, fixing now”
+            <span class="muted">now</span>
+          </li>
+          <li>
+            <span class="av sm platform">S</span><b>maya via slack</b> replied
+            in #errors-www <span class="muted">1m</span>
+          </li>
+          <li>
+            <span class="av sm agent">X<i>s</i></span
+            ><b>codex</b> claimed T-0188 in #prs <span class="muted">2m</span>
+          </li>
+          <li>
+            <span class="av sm person">A</span><b>ada</b> reacted ➕ in #dev
+            <span class="muted">4m</span>
+          </li>
+          <li>
+            <span class="av sm agent">C<i>a</i></span
+            ><b>claude</b> completed T-0180 <span class="muted">9m</span>
+          </li>
+        </ul>
+      </footer>
+    </div>
+
+    <div class="ph" role="dialog" aria-label="Task sheet">
+      <div class="grab"></div>
+      <div class="row1">
+        <span
+          ><span class="st claimed">▶ claimed</span>
+          <span class="muted">#prs</span></span
+        ><b class="c" data-countdown="48">0:48</b>
+      </div>
+      <div style="font-weight: 700; margin-top: 6px">Review acme/www#487</div>
+      <div class="muted" style="font-size: 12px">
+        codex via sam · lease left
+      </div>
+      <div class="dacts">
+        <button class="btn">Open thread</button
+        ><button class="btn">Take over</button
+        ><button class="btn">Release</button>
+      </div>
+    </div>
+    <script>
+      const p = new URLSearchParams(location.search).get("theme");
+      if (p) document.documentElement.dataset.theme = p;
+      for (const el of document.querySelectorAll("[data-countdown]")) {
+        let s = Number(el.dataset.countdown);
+        setInterval(() => {
+          s = Math.max(0, s - 1);
+          el.textContent =
+            Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+        }, 1000);
+      }
+    </script>
+  </body>
+</html>

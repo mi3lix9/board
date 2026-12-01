@@ -63,11 +63,7 @@ For ordinary pure functions, use [uncomplect](/skills/uncomplect). For finite mo
    - Principle: `principles/scope-waiters-to-the-request.md`
    - Example: `rat-stack-patterns/shared-waiters`
    - Fence: `packages/core/test/patterns-rule.test.ts`
-6. **Climb a flag with a ledger**
-   - Principle: `principles/climb-flags-with-a-ledger.md`
-   - Example: `packages/flags`, `packages/core/src/flag-change.ts`
-   - Fence: `packages/flags/test/writes.model.test.ts`, `packages/flags/test/lifecycle.model.test.ts`
-7. **Fail open on liveness, closed on harm**
+6. **Fail open on liveness, closed on harm**
    - Principle: `principles/fail-open-on-liveness.md`
    - Example: `packages/deploy/src/plan.ts`, `packages/core/src/intake-erase.ts`
    - Fence: `packages/deploy/test/plan.test.ts`, `packages/core/test/intake-sweep.model.test.ts`
@@ -101,7 +97,7 @@ If no durable record exists, call the work best-effort. A running fiber, an in-m
 5. Put the primitive at one seam. Read the timeout from a `Context.Reference` or Config, never a literal.
 6. Write a property or model test that generates the slow case and the crash.
 7. Plant the bug. The test must fail. Restore the code.
-8. Run `pnpm turbo run check test build`.
+8. Run `bunx turbo run check test build`.
 
 ## Principles, ranked
 
