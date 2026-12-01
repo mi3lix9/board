@@ -29,8 +29,16 @@ export const inactiveServices = (answers: Answers) => {
   return PROFILE_SERVICES.filter(({ profile }) => !active.includes(profile));
 };
 
-export const renderEnv = (answers: Answers) => ({
-  AUTH_SIGNUP: firstPersonOwns(answers) ? "open" : "closed",
+const signupMode = (answers: Answers, invites: string) => {
+  if (firstPersonOwns(answers)) {
+    return "open";
+  }
+
+  return invites.trim() === "" ? "closed" : "invite";
+};
+
+export const renderEnv = (answers: Answers, invites = "") => ({
+  AUTH_SIGNUP: signupMode(answers, invites),
   BOARD_DOMAIN: answers.reach === "local" ? "" : (answers.domain ?? ""),
   BOARD_OWNERS: firstPersonOwns(answers) ? "" : answers.admin,
   COMPOSE_PROFILES: composeProfiles(answers),

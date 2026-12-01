@@ -33,7 +33,7 @@ Ask first. These choices shape everything and are not yours to guess:
 | How will people reach it? | `--reach` | `domain`: public HTTPS through Caddy, needs a DNS name and ports 80 and 443. `cloudflare`: a tunnel, no open ports, needs a tunnel token. `local`: this machine only, for a trial |
 | Which host name? | `--domain` | Required for `domain` and `cloudflare`. `board.localhost` tests `domain` on one machine |
 | Whose email is the admin? | `--admin` | The only owner at first; sign-up stays `closed`. On `local` without Google, sign-up is open and the first person to sign up owns the board |
-| Sign in with Google? | `--google`, `--google-domain` | Required for `domain` and `cloudflare`: it is the sign-in that proves emails. The domain defaults to the admin's Workspace domain; a Gmail admin gets no domain, so only the admin signs in. Needs an OAuth client; the redirect URI is `<PUBLIC_URL>/api/auth/callback/google` |
+| Sign in with Google? | `--google`, `--google-domain` | Required for `domain` and `cloudflare`: it is the sign-in that proves emails. The domain defaults to the admin's Workspace domain; a Gmail admin gets no domain, so only the admin signs in until they list others in `AUTH_INVITES` in `.env` and re-run setup. Needs an OAuth client; the redirect URI is `<PUBLIC_URL>/api/auth/callback/google` |
 
 ```sh
 git clone https://github.com/mi3lix9/board.git && cd board

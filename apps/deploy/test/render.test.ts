@@ -40,15 +40,28 @@ const answersFor = (
 
 it.prop(
   "PUBLIC_URL, BOARD_DOMAIN and who may sign up follow the reach and Google",
-  { admin: Admin, domain: Host, google: Schema.Boolean, reach: Reach },
-  ({ admin, domain, google, reach }) => {
-    const env = renderEnv(answersFor(reach, domain, admin, { google }));
+  {
+    admin: Admin,
+    domain: Host,
+    google: Schema.Boolean,
+    invites: Schema.Literals(["", "  ", "guest@example.com"]),
+    reach: Reach,
+  },
+  ({ admin, domain, google, invites, reach }) => {
+    const env = renderEnv(
+      answersFor(reach, domain, admin, { google }),
+      invites
+    );
+
     const firstPersonOwns = reach === "local" && !google;
+    const invited = invites.trim() !== "";
     expect(env.PUBLIC_URL).toBe(
       reach === "local" ? "http://localhost:4100" : `https://${domain}`
     );
     expect(env.BOARD_DOMAIN).toBe(reach === "local" ? "" : domain);
-    expect(env.AUTH_SIGNUP).toBe(firstPersonOwns ? "open" : "closed");
+    const policy = invited ? "invite" : "closed";
+
+    expect(env.AUTH_SIGNUP).toBe(firstPersonOwns ? "open" : policy);
     expect(env.BOARD_OWNERS).toBe(firstPersonOwns ? "" : admin);
   }
 );

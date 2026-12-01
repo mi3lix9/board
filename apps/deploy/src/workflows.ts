@@ -138,7 +138,7 @@ export const setup = (flags: SetupFlags) =>
       const fresh = toHex(yield* random.randomBytes(32));
 
       yield* writeEnv((existing) => ({
-        ...renderEnv(answers),
+        ...renderEnv(answers, readEnvValue(existing, "AUTH_INVITES") ?? ""),
         AUTH_SECRET: chooseAuthSecret(existing, fresh),
       }));
 
