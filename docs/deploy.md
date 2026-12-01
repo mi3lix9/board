@@ -53,7 +53,7 @@ Google: create an OAuth client and register the redirect URI `<PUBLIC_URL>/api/a
 
 ## Updating
 
-`./board update` pulls, rebuilds and restarts. A dirty tree or a diverged branch stops it with the command to run. Data lives in volumes, so a rebuild keeps it.
+`./board update` pulls, rebuilds and restarts. A dirty tree or a diverged branch stops it with the command to run. The pull runs in the installer container, which has no SSH keys or git credentials, so `update` works for public HTTPS clones; for an SSH or private clone, run `git pull --ff-only && docker compose up -d --build --wait` on the host. Data lives in volumes, so a rebuild keeps it.
 
 ## Backups
 

@@ -411,7 +411,7 @@ export const update = guard(
 
     yield* git(
       ["pull", "--ff-only"],
-      "`git pull --ff-only` shows why the branch cannot fast-forward",
+      "on the host, which has your git credentials, run `git pull --ff-only && docker compose up -d --build --wait`",
       "git pull --ff-only"
     );
 

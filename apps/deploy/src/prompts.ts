@@ -24,14 +24,20 @@ export const interactive = (json: boolean) =>
     return !json && stdin && stdout;
   });
 
+const promptFor = (ask: Ask): Prompt.Prompt<string | boolean> => {
+  const message = ask.ask.replace(/ Pass it with .*$/u, "");
+
+  return ask.field === "google"
+    ? Prompt.Confirm({ initial: true, message })
+    : Prompt.String({ message }).pipe(Prompt.map((value) => value.trim()));
+};
+
 export const promptAnswer = (ask: Ask) =>
-  Prompt.run(
-    Prompt.String({ message: ask.ask.replace(/ Pass it with .*$/u, "") })
-  ).pipe(
+  Prompt.run(promptFor(ask)).pipe(
     Effect.mapError(quit(ask.field)),
     Effect.flatMap((value) =>
       Schema.decodeEffect(PartialAnswersSchema)({
-        [ask.field]: value.trim(),
+        [ask.field]: value,
       }).pipe(
         Effect.mapError(
           (cause) =>

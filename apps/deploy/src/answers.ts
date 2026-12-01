@@ -34,7 +34,7 @@ const DOMAIN_ASK: Ask = {
 };
 
 const GOOGLE_ASK: Ask = {
-  ask: "A board on a public address needs a sign-in that proves each person's email, and Google is the one setup configures. Pass it with `--google` and set the Google client secrets when asked.",
+  ask: "A board on a public address needs a sign-in that proves each person's email, and Google is the one setup configures. Use Google sign-in? Pass it with `--google` and set the Google client secrets when asked.",
   field: "google",
   flag: "--google",
 };

@@ -130,8 +130,12 @@ services:
     command:
       - |
         while true; do
-          f=/backups/board-$$(date +%Y-%m-%d-%H%M%S).sql.gz
-          pg_dump -h postgres -U mighty_board mighty_board | gzip > "$$f" || rm -f "$$f"
+          f=/backups/board-$$(date +%Y-%m-%d-%H%M%S).sql
+          if pg_dump -h postgres -U mighty_board mighty_board > "$$f"; then
+            gzip "$$f" && chmod 600 "$$f.gz"
+          else
+            rm -f "$$f"
+          fi
           ls -1t /backups/board-*.sql.gz | tail -n +15 | xargs -r rm -f
           sleep 86400
         done
