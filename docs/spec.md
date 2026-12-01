@@ -69,7 +69,7 @@ Errors are typed and named: `channel_not_found`, `message_not_found`, `not_a_tas
 ## Storage and hosting
 
 - **Log port.** The board engine (`packages/board`) folds events and enforces rules over a `BoardLog` port: append events with an expected head (single writer), read a range, and subscribe to new events.
-- **Adapters.** SQL (the default, in `DATABASE_URL`: Postgres or a SQLite file, one `board_events` table, one transaction per append), and Alchemy Domain on Rivet (self-hosted, Docker swarm), where the board is one aggregate with one writer, atomic commits and live reads. The in-memory log exists only as the engine's test double and for the web app's in-browser demo; the server never uses it. The deployer picks the target.
+- **Adapters.** SQL (the default, in `DATABASE_URL`: Postgres or a SQLite file, one `board_events` table, one transaction per append), and Alchemy Domain on Rivet (optional, you host the pool; no deploy target ships it), where the board is one aggregate with one writer, atomic commits and live reads. The in-memory log exists only as the engine's test double and for the web app's in-browser demo; the server never uses it. The server deploys with Docker Compose.
 - **Attachments.** R2 (S3 API).
 
 ## Test seams

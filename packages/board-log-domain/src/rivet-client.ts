@@ -17,7 +17,7 @@ const poolIsDeployTimeOnly = Layer.succeed(PoolHost, {
 });
 
 const poolRefusal =
-  "A gateway reached the Rivet pool declaration. The pool is deployed by the stack, not by the gateway. Fix: deploy `apps/infra/targets/docker-rivet.ts` and start the gateway with `BOARD_LOG=rivet`.";
+  "A gateway reached the Rivet pool declaration. The pool is deployed by whoever hosts the Rivet engine, not by the gateway. Fix: deploy the pool with your own Alchemy stack and start the gateway with `BOARD_LOG=rivet`.";
 
 const gatewayContext = (environment: RivetClientEnvironment) =>
   Layer.succeed(RuntimeContext, {

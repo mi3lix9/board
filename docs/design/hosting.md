@@ -1,5 +1,7 @@
 # Hosting the board: Rivet on Docker swarm, or Cloudflare
 
+Status: historical. The Docker Swarm + Rivet target was removed; the app deploys with Docker Compose (`docs/deploy.md`). This sketch stays as the record for hosting the `BoardLog` Domain model on Rivet or Cloudflare.
+
 Sketches for the two targets of the Domain-hosted `BoardLog` (see `domain-board-log.md`). Code lives in `packages/board-log-domain-spike/src/hosting/`. Nothing was deployed. Docker on this machine was left untouched: `docker info` reported swarm `inactive` before and after.
 
 What was verified:

@@ -23,6 +23,7 @@ BRAIN.md
 
 # varlock: keep .env.schema, exclude local values and generated types
 .env
+.env.tmp
 .env.local
 .env.*.local
 env.d.ts
@@ -33,3 +34,6 @@ env.d.ts
 .pi/muster/
 
 /data/
+
+.board/
+backups/

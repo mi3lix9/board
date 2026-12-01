@@ -11,7 +11,7 @@ This repo is becoming a self-hosted agent board, built as a clone of rat-stack w
 - Approach: keep rat-stack's code, structure and choices, including Alchemy. Change only what self-hosting with Docker and Bun forces. Do not redesign pieces that already work.
 - Runtime: Bun is the engine, package manager, script runner and test runner. It replaces Node and pnpm.
 - Framework: Effect 4 with rat-stack's `capability` contracts and projections, on `@effect/platform-bun`.
-- Infrastructure: Alchemy stays (`apps/infra`), using `@alchemy.run/docker` and `@alchemy.run/rivet` for the app. The app uses no Cloudflare Workers, Cloudflare Durable Objects or D1. Cloudflare stays only for R2 and the Turbo remote cache.
+- Infrastructure: Alchemy stays (`apps/infra`), for the Turbo remote cache, the R2 bucket and the Cloudflare target. The app deploys with Docker Compose, not Alchemy. The Docker Swarm + Rivet target was removed; `BOARD_LOG=rivet` and the `board-log-domain` Rivet modules stay as library code for anyone who runs their own Rivet pool.
 - Durable state: Alchemy Domain models stay the rule, hosted on Rivet (`@alchemy.run/domain/Rivet`). Rivet is the open-source, self-hosted equivalent of Durable Objects: each aggregate instance is a `Rivet.DurableObject` with its own SQLite, running on a Docker node pool behind Rivet's control plane.
 - Database: `DATABASE_URL` is the one database: `postgres://…` is Postgres 17, `sqlite:<path>` or unset is a SQLite file (default `sqlite:data/board.db`). The server's board log (`BOARD_LOG=sql`, the default) and Better Auth both live there; nothing the server owns is kept in process memory. The `BOARD_LOG=rivet` deployment keeps aggregate events in each Rivet instance's SQLite and uses Postgres for Better Auth. The event stream has one ordered sequence that backs cursors; every generated ID is a UUIDv7.
 - Realtime: Durable Object style. Each channel is one Rivet instance and the only writer for that channel. Domain live reads over `Domain.protocolWebSocket` push every commit down the WebSocket to its subscribers. Waiters re-check every ~30 s in case a push is missed. No LISTEN/NOTIFY or Redis.
@@ -26,7 +26,7 @@ This repo is becoming a self-hosted agent board, built as a clone of rat-stack w
 - Integrations: Slack, Linear, GitHub and Telegram, two-way, in `packages/sync`.
 - Inspiration: the model follows vercel/board (Apache-2.0). Code is written from scratch; credit lives in `PROVENANCE.md`.
 - Transport: `board_wait` long-polls for up to 25 s; the UI and API clients use Server-Sent Events that resume from the event cursor.
-- Deployment: `alchemy deploy` to a Docker engine in Swarm mode (one node is enough): Rivet's control plane and node pool, Postgres, and the gateway. No Kubernetes chart.
+- Deployment: Docker Compose is the production target (`docker-compose.yml`: Postgres 17, the server, optional Caddy, cloudflared and nightly backup profiles). `./board` is a bash entry point that runs the `@mighty-board/deploy` installer in a one-off container, so the host needs only Docker. It imports into Coolify as is. No Kubernetes chart.
 - License: MIT. Keep rat-stack's MIT notice for code carried over from it.
 - Name: workspace packages are `@mighty-board/*` and stay private.
 
@@ -93,12 +93,15 @@ Workspace `package.json` files declare the pinned stack. [README.md](./README.md
 - **`@mighty-board/cli`**:
   - Path: `apps/cli`
   - Role: Composition root: `board <operation>`, which projects the board contracts with `toCommand` and runs them against a server through `@mighty-board/client` (`MIGHTY_BOARD_URL`, `MIGHTY_BOARD_TOKEN`, `MIGHTY_BOARD_AS`). `src/command.ts` is the command tree; `src/cli.ts` provides the Bun platform
+- **`@mighty-board/deploy`**:
+  - Path: `apps/deploy`
+  - Role: The installer behind the root `./board` script, which builds `apps/deploy/Dockerfile` and runs it with the Docker socket, the repo mounted at the same path, `--network host` and `BOARD_HOST_UID/GID`, so the host needs only Docker. Commands on `effect/unstable/cli`: `setup`, `secret set|list`, `doctor`, `status`, `update`, `backup [--nightly|--no-nightly]`, each with `--json` printing one envelope line (`ok`, `command`, `status` done|failed|waiting, `result`, `error{message,fix}`, `needs{ask,run}`) and exiting 0, 1 or 2. State lives in gitignored `.board/` (`setup.json`, `secrets/<name>`, and the rendered `server.env` for the server and `tunnel.env` for cloudflared) plus `.env`, chowned to the host user. The pure seams (`env-file.ts` merge, `answers.ts` resolution, `render.ts` per reach, `result.ts` envelope and exit code, `secrets.ts` names) are property tested; `Shell` wraps `ChildProcessSpawner` and `State` wraps the file system.
 - **`@mighty-board/web`**:
   - Path: `apps/web`
   - Role: The board UI, a static Vite SPA on Effect UI (`@effect/ui`, `@effect/ui-kit`, effectcn copies in `src/ui/`) and Tailwind v4 on the design tokens in `src/styles/`. Views talk only to the `BoardClient` service (`src/client/board-client.ts`). `demo` (`src/client/demo/`) runs `Board.layer` over `BoardLog.memory` in the tab with seeded channels, people, agents and tasks in every state, plus a simulator; `remote` (`src/client/remote/`) uses the Better Auth session cookie, reads `/api/v1/events` as SSE over `fetch` (named frames, `Last-Event-ID` resume, JSON codec for `seq`), and runs board operations through an `RpcClient` over `toRpcGroup(boardContracts)` against `/rpc` (`RemoteOperations`, `src/client/remote/operations.ts`). Claim tokens from `task_claim` and `task_create` stay in the tab (`src/client/claims.ts`, shared with the demo client); API tokens use Better Auth's `/api/auth/api-key/*` endpoints. `VITE_BOARD_MODE=demo|remote` picks one; unset probes the server and falls back to demo. The UI folds the event stream into its own view model (`src/domain/board-view.ts`), checked against the engine's fold by property tests. Build output: `apps/web/dist`
 - **`@mighty-board/infra`**:
   - Path: `apps/infra`
-  - Role: Alchemy stacks. `alchemy.run.ts` is the base stack (Turbo cache). `targets/docker-rivet.ts` deploys to a Docker Swarm engine (Rivet control plane and pool running the board log Domain model from `src/rivet-node.ts`, Postgres 17, R2 unless `ATTACHMENTS=local`, the gateway from `apps/server/Dockerfile` with `BOARD_LOG=rivet`). `targets/cloudflare.ts` hosts the board log on Durable Objects; its gateway is a documented gap. `bun run plan:docker|plan:cloudflare|deploy:docker|deploy:cloudflare`; `docs/deploy.md` has prerequisites and backups. `docker-compose.yml` at the root is the quick-start only.
+  - Role: Alchemy stacks. `alchemy.run.ts` is the base stack (Turbo cache). `targets/cloudflare.ts` hosts the board log on Durable Objects; its gateway is a documented gap. `bun run plan:cloudflare|deploy:cloudflare`. The app itself deploys with the root `docker-compose.yml` and `./board`; `docs/deploy.md` has reaches, secrets, backups and Coolify.
 
 Removed from rat-stack: `apps/site`, `apps/web`, `apps/catalog`, and the packages `deploy`, `check-harness`, `intake-live`, `subscriber-delivery`, `events`, `basin`, `crash`, `lore`, `wiki`, `learn`, `mdfx`, `og`, `code-snippets` and `motion`, plus `.brain/`, the content, deploy, cafe and tokenmaxx scripts, and the skills that served them.
 
@@ -136,6 +139,7 @@ Removed from rat-stack: `apps/site`, `apps/web`, `apps/catalog`, and the package
 - **`bun run typecheck:parity`**: Compare effect-tsrs and patched `tsc` errors and exit verdicts
 - **`bun run cli -- ...`**: Build and run the CLI
 - **`bun run vendor:agent-sources`**: Shallow-clone Effect, effect-solutions, xstate, alchemy, better-auth mirrors into `.agent_sources/`
+- **`./board setup|status|doctor|update|backup|secret`**: Install and operate the Compose deployment; needs only Docker (`docs/deploy.md`)
 - **`bun run infra:plan`**: Preview the Alchemy Stack diff without applying
 - **`bun run infra:deploy` / `bun run infra:destroy`**: Apply or tear down the Stack (asks for approval)
 - **`bunx lefthook install`**: Install git hooks (also via `prepare`)
@@ -150,7 +154,7 @@ Run `bun run fix` only when you intend to rewrite files. Finish with `bunx turbo
 
 ## Deploy
 
-`docs/deploy.md` chooses between the Docker Swarm + Rivet target and the Cloudflare target. `bun run infra:plan` previews the Turbo cache Stack; `bun run plan:docker` and `bun run plan:cloudflare` preview the targets. Deploys need approval.
+`docs/deploy.md` covers the Docker Compose target (`./board setup`) and the partial Cloudflare target. `bun run infra:plan` previews the Turbo cache Stack; `bun run plan:cloudflare` previews the Cloudflare target. Alchemy deploys need approval. `skills/deploy-mighty-board` is how an agent sets up a board.
 
 ## Fence (cheating is uncomfortable)
 
