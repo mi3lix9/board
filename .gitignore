@@ -33,3 +33,6 @@ env.d.ts
 .pi/muster/
 
 /data/
+
+.board/
+backups/

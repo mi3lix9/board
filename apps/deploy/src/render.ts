@@ -1,0 +1,76 @@
+import type { Answers } from "./model.js";
+import type { SecretName } from "./secrets.js";
+
+export type SecretValues = Readonly<Partial<Record<SecretName, string>>>;
+
+export const publicUrl = (answers: Answers) =>
+  answers.reach === "local"
+    ? "http://localhost:4100"
+    : `https://${answers.domain ?? ""}`;
+
+export const composeProfiles = (answers: Answers) =>
+  [
+    ...(answers.reach === "local" ? [] : [answers.reach]),
+    ...(answers.nightlyBackups === true ? ["backup"] : []),
+  ].join(",");
+
+export const renderEnv = (answers: Answers) => ({
+  AUTH_SIGNUP: "closed",
+  BOARD_DOMAIN: answers.reach === "local" ? "" : (answers.domain ?? ""),
+  BOARD_OWNERS: answers.admin,
+  COMPOSE_PROFILES: composeProfiles(answers),
+  PUBLIC_URL: publicUrl(answers),
+});
+
+export const requiredSecrets = (answers: Answers): readonly SecretName[] => [
+  ...(answers.google
+    ? (["google-client-id", "google-client-secret"] as const)
+    : []),
+  ...(answers.reach === "cloudflare"
+    ? (["cloudflare-tunnel-token"] as const)
+    : []),
+];
+
+export const missingSecrets = (answers: Answers, values: SecretValues) =>
+  requiredSecrets(answers).filter((name) => (values[name] ?? "") === "");
+
+const ESCAPED_QUOTE = `${String.fromCodePoint(92)}u0027`;
+
+const singleQuoted = (value: string) =>
+  `'${value.replaceAll("'", ESCAPED_QUOTE)}'`;
+
+export const authPlatforms = (answers: Answers, values: SecretValues) => {
+  const clientId = values["google-client-id"];
+  const clientSecret = values["google-client-secret"];
+
+  return answers.google && clientId !== undefined && clientSecret !== undefined
+    ? [
+        {
+          clientId,
+          clientSecret,
+          domains: [answers.googleDomain ?? ""],
+          id: "google",
+          issuer: "https://accounts.google.com",
+          name: "Google",
+          signup: "open",
+          trustEmail: true,
+        },
+      ]
+    : [];
+};
+
+export const renderSecretsEnv = (answers: Answers, values: SecretValues) => {
+  const platforms = authPlatforms(answers, values);
+  const token = values["cloudflare-tunnel-token"];
+
+  const lines = [
+    ...(platforms.length === 0
+      ? []
+      : [`AUTH_PLATFORMS=${singleQuoted(JSON.stringify(platforms))}`]),
+    ...(answers.reach === "cloudflare" && token !== undefined && token !== ""
+      ? [`TUNNEL_TOKEN=${singleQuoted(token)}`]
+      : []),
+  ];
+
+  return lines.length === 0 ? "" : `${lines.join("\n")}\n`;
+};

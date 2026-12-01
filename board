@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+IMAGE="mighty-board-installer"
+
+fail() {
+  printf '%s. %s. Fix: %s\n' "$1" "$2" "$3" >&2
+  exit 1
+}
+
+command -v docker >/dev/null 2>&1 ||
+  fail "Docker is not installed" "./board runs its installer in a container and needs the docker CLI" "install Docker Engine from https://docs.docker.com/engine/install/ and run \`./board doctor\`"
+
+docker info >/dev/null 2>&1 ||
+  fail "The Docker daemon is not reachable" "./board talks to it through /var/run/docker.sock" "start Docker, or add yourself to the docker group with \`sudo usermod -aG docker \"\$USER\"\` and log in again"
+
+build_log="$(mktemp)"
+trap 'rm -f "$build_log"' EXIT
+if ! docker build -q -t "$IMAGE" -f "$ROOT/apps/deploy/Dockerfile" "$ROOT" >"$build_log" 2>&1; then
+  cat "$build_log" >&2
+  fail "The installer image did not build" "the build output is above" "re-run \`docker build -t $IMAGE -f apps/deploy/Dockerfile .\` from $ROOT"
+fi
+
+tty_flags=()
+if [ -t 0 ] && [ -t 1 ]; then
+  tty_flags=(-t)
+fi
+
+exec docker run --rm -i "${tty_flags[@]}" \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -v "$ROOT:$ROOT" -w "$ROOT" \
+  --network host \
+  -e "BOARD_HOST_UID=$(id -u)" -e "BOARD_HOST_GID=$(id -g)" \
+  "$IMAGE" "$@"
