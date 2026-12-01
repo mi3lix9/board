@@ -27,7 +27,7 @@ if [ -t 0 ] && [ -t 1 ]; then
   tty_flags=(-t)
 fi
 
-exec docker run --rm -i "${tty_flags[@]}" \
+exec docker run --rm -i ${tty_flags[@]+"${tty_flags[@]}"} \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v "$ROOT:$ROOT" -w "$ROOT" \
   --network host \

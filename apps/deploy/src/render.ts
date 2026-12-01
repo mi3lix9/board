@@ -63,11 +63,12 @@ const authPlatforms = (answers: Answers, values: SecretValues) => {
         {
           clientId,
           clientSecret,
-          domains: [answers.googleDomain ?? ""],
+          domains:
+            answers.googleDomain === undefined ? [] : [answers.googleDomain],
           id: "google",
           issuer: "https://accounts.google.com",
           name: "Google",
-          signup: "open",
+          signup: answers.googleDomain === undefined ? "policy" : "open",
           trustEmail: true,
         },
       ]

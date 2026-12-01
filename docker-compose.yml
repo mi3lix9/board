@@ -129,6 +129,7 @@ services:
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
+        umask 077
         while true; do
           f=/backups/board-$$(date +%Y-%m-%d-%H%M%S).sql
           if pg_dump -h postgres -U mighty_board mighty_board > "$$f"; then

@@ -1,7 +1,12 @@
 import { expect, it } from "@effect/vitest";
 import { Schema } from "effect";
 
-import { Resolutions, emailDomain, resolveAnswers } from "../src/answers.js";
+import {
+  PERSONAL_GOOGLE_DOMAINS,
+  Resolutions,
+  emailDomain,
+  resolveAnswers,
+} from "../src/answers.js";
 import type { PartialAnswers } from "../src/model.js";
 
 const ReachArb = Schema.Literals(["domain", "cloudflare", "local"]);
@@ -84,12 +89,28 @@ it.prop(
 );
 
 it.prop(
-  "the Google domain defaults to the admin's email domain",
-  { admin: AdminArb, flagged: HostArb, saved: HostArb },
-  ({ admin, flagged, saved }) => {
-    const base: PartialAnswers = { admin, google: true, reach: "local" };
+  "the Google domain defaults to the admin's Workspace domain, never a personal Gmail one",
+  {
+    flagged: HostArb,
+    local: Schema.String.check(Schema.isPattern(/^[a-z]{1,6}$/u)),
+    personal: Schema.Literals(PERSONAL_GOOGLE_DOMAINS),
+    saved: HostArb,
+    workspace: HostArb,
+  },
+  ({ flagged, local, personal, saved, workspace }) => {
+    const base: PartialAnswers = {
+      admin: `${local}@${workspace}`,
+      google: true,
+      reach: "local",
+    };
 
-    expect(googleDomainOf(base, {})).toBe(emailDomain(admin));
+    const gmail: PartialAnswers = { ...base, admin: `${local}@${personal}` };
+
+    expect(googleDomainOf(base, {})).toBe(emailDomain(`${local}@${workspace}`));
+    expect(googleDomainOf(gmail, {})).toBeUndefined();
+    expect(googleDomainOf({ ...gmail, googleDomain: flagged }, {})).toBe(
+      flagged
+    );
     expect(googleDomainOf(base, { googleDomain: saved })).toBe(saved);
     expect(
       googleDomainOf(

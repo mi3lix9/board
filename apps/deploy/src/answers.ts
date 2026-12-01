@@ -42,6 +42,16 @@ const GOOGLE_ASK: Ask = {
 export const emailDomain = (email: string) =>
   email.slice(email.lastIndexOf("@") + 1).toLowerCase();
 
+export const PERSONAL_GOOGLE_DOMAINS = ["gmail.com", "googlemail.com"] as const;
+
+const workspaceDomain = (email: string) => {
+  const domain = emailDomain(email);
+
+  return PERSONAL_GOOGLE_DOMAINS.some((personal) => personal === domain)
+    ? undefined
+    : domain;
+};
+
 const pick = <A>(flag: A | undefined, saved: A | undefined) => flag ?? saved;
 
 export const resolveAnswers = (
@@ -74,7 +84,7 @@ export const resolveAnswers = (
       google: google ?? false,
       googleDomain:
         google === true
-          ? (chosenGoogleDomain ?? emailDomain(admin))
+          ? (chosenGoogleDomain ?? workspaceDomain(admin))
           : chosenGoogleDomain,
       nightlyBackups: pick(flags.nightlyBackups, saved.nightlyBackups),
       reach,

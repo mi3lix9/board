@@ -448,6 +448,7 @@ const toggleNightly = (enabled: boolean) =>
     const saved = yield* state.savedAnswers;
     const answers = yield* savedAnswersComplete;
 
+    yield* state.ensureDirectory(state.path("backups"), 0o700);
     yield* compose(
       enabled
         ? ["--profile", "backup", "up", "-d", "--wait", "backup"]

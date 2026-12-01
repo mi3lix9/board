@@ -75,7 +75,12 @@ it.prop(
 
 it.prop(
   "AUTH_PLATFORMS carries the Google client, domain and trust flags and survives quoting",
-  { admin: Admin, clientId: Token, clientSecret: Token, googleDomain: Host },
+  {
+    admin: Admin,
+    clientId: Token,
+    clientSecret: Token,
+    googleDomain: Schema.optional(Host),
+  },
   ({ admin, clientId, clientSecret, googleDomain }) => {
     const answers = answersFor("local", "unused.example.com", admin, {
       google: true,
@@ -100,11 +105,11 @@ it.prop(
       {
         clientId,
         clientSecret,
-        domains: [googleDomain],
+        domains: googleDomain === undefined ? [] : [googleDomain],
         id: "google",
         issuer: "https://accounts.google.com",
         name: "Google",
-        signup: "open",
+        signup: googleDomain === undefined ? "policy" : "open",
         trustEmail: true,
       },
     ]);
