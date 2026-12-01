@@ -111,6 +111,9 @@ it.prop(
     expect(googleDomainOf({ ...gmail, googleDomain: flagged }, {})).toBe(
       flagged
     );
+    expect(
+      googleDomainOf({ ...base, googleDomain: personal }, {})
+    ).toBeUndefined();
     expect(googleDomainOf(base, { googleDomain: saved })).toBe(saved);
     expect(
       googleDomainOf(

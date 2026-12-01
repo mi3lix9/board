@@ -44,13 +44,10 @@ export const emailDomain = (email: string) =>
 
 export const PERSONAL_GOOGLE_DOMAINS = ["gmail.com", "googlemail.com"] as const;
 
-const workspaceDomain = (email: string) => {
-  const domain = emailDomain(email);
-
-  return PERSONAL_GOOGLE_DOMAINS.some((personal) => personal === domain)
+const workspaceOnly = (domain: string) =>
+  PERSONAL_GOOGLE_DOMAINS.some((personal) => personal === domain)
     ? undefined
     : domain;
-};
 
 const pick = <A>(flag: A | undefined, saved: A | undefined) => flag ?? saved;
 
@@ -84,7 +81,7 @@ export const resolveAnswers = (
       google: google ?? false,
       googleDomain:
         google === true
-          ? (chosenGoogleDomain ?? workspaceDomain(admin))
+          ? workspaceOnly(chosenGoogleDomain ?? emailDomain(admin))
           : chosenGoogleDomain,
       nightlyBackups: pick(flags.nightlyBackups, saved.nightlyBackups),
       reach,
