@@ -14,10 +14,13 @@ export const composeProfiles = (answers: Answers) =>
     ...(answers.nightlyBackups === true ? ["backup"] : []),
   ].join(",");
 
+const firstPersonOwns = (answers: Answers) =>
+  answers.reach === "local" && !answers.google;
+
 export const renderEnv = (answers: Answers) => ({
-  AUTH_SIGNUP: "closed",
+  AUTH_SIGNUP: firstPersonOwns(answers) ? "open" : "closed",
   BOARD_DOMAIN: answers.reach === "local" ? "" : (answers.domain ?? ""),
-  BOARD_OWNERS: answers.admin,
+  BOARD_OWNERS: firstPersonOwns(answers) ? "" : answers.admin,
   COMPOSE_PROFILES: composeProfiles(answers),
   PUBLIC_URL: publicUrl(answers),
 });

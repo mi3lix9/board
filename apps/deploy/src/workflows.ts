@@ -169,6 +169,9 @@ export const setup = (flags: SetupFlags) =>
         connect: `claude mcp add --transport http mighty-board ${url}/mcp`,
         mcpUrl: `${url}/mcp`,
         reach: answers.reach,
+        signIn: answers.google
+          ? `Sign in with Google at ${url}; ${answers.admin} is the owner.`
+          : `Sign up at ${url}; the first person to sign up becomes the owner.`,
       });
     })
   );

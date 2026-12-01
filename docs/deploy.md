@@ -45,7 +45,7 @@ Secrets never go in `.env`, a flag or a chat. Set each in your own terminal:
 | `google-client-id`, `google-client-secret` | `--google` sign-in |
 | `cloudflare-tunnel-token`                  | `cloudflare` reach |
 
-Google: create an OAuth client and register the redirect URI `<PUBLIC_URL>/api/auth/callback/google`. Sign-in is limited to verified emails in `--google-domain` (default: the admin's domain). Adding Google later: `./board setup --google`, then the two secrets.
+Google: create an OAuth client and register the redirect URI `<PUBLIC_URL>/api/auth/callback/google`. Sign-in is limited to verified emails in `--google-domain` (default: the admin's domain). `domain` and `cloudflare` require `--google`, because it is the sign-in that proves each email; a `local` board without Google opens sign-up and makes the first person to sign up the owner. Adding Google later: `./board setup --google`, then the two secrets.
 
 ## Doctor and status
 
@@ -88,7 +88,7 @@ Restore into an empty database: `docker compose down -v` first on a fresh host, 
 
 Integrations (Slack, Linear, GitHub, Telegram) stay off until configured. Set the provider's secrets and channel map, then register `PUBLIC_URL/api/v1/integrations/<provider>/webhook` with the provider.
 
-Who gets in (read by the server; `./board setup` sets `AUTH_SIGNUP=closed` and `BOARD_OWNERS=<admin>`):
+Who gets in (read by the server; `./board setup` sets `AUTH_SIGNUP=closed` and `BOARD_OWNERS=<admin>`, or `open` and no owner for `local` without Google):
 
 - `AUTH_SIGNUP`: `closed` admits only verified emails in `BOARD_OWNERS`, plus the first person when `BOARD_OWNERS` is empty. `invite` also admits verified `AUTH_INVITES`. `open` admits anyone.
 - `BOARD_OWNERS`: comma separated principal ids (`user:<id>`), emails or `*`. Owners can do everything. An email counts only once verified (GitHub sign-in, or a trusted platform such as Google), so prefer ids for password sign-up.

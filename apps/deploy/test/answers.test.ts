@@ -43,6 +43,9 @@ it.prop(
       ...(needsDomain(reach) && (flags.domain ?? saved.domain) === undefined
         ? ["domain"]
         : []),
+      ...(needsDomain(reach) && (flags.google ?? saved.google) !== true
+        ? ["google"]
+        : []),
     ];
 
     const asks = Resolutions.$match(resolveAnswers(flags, saved), {
@@ -53,7 +56,7 @@ it.prop(
     expect(asks.map((ask) => ask.field)).toEqual(expected);
 
     for (const ask of asks) {
-      expect(ask.ask).toContain(`\`${ask.flag} `);
+      expect(ask.ask).toContain(`\`${ask.flag}`);
       expect(ask.flag).toBe(`--${ask.field}`);
     }
   }

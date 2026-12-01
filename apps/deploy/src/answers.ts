@@ -3,7 +3,7 @@ import { Data } from "effect";
 import type { Answers, PartialAnswers } from "./model.js";
 
 export interface Ask {
-  readonly field: "admin" | "domain" | "reach";
+  readonly field: "admin" | "domain" | "google" | "reach";
   readonly flag: string;
   readonly ask: string;
 }
@@ -33,6 +33,12 @@ const DOMAIN_ASK: Ask = {
   flag: "--domain",
 };
 
+const GOOGLE_ASK: Ask = {
+  ask: "A board on a public address needs a sign-in that proves each person's email, and Google is the one setup configures. Pass it with `--google` and set the Google client secrets when asked.",
+  field: "google",
+  flag: "--google",
+};
+
 export const emailDomain = (email: string) =>
   email.slice(email.lastIndexOf("@") + 1).toLowerCase();
 
@@ -46,28 +52,30 @@ export const resolveAnswers = (
   const admin = pick(flags.admin, saved.admin);
   const domain = pick(flags.domain, saved.domain);
   const needsDomain = reach === "domain" || reach === "cloudflare";
+  const google = pick(flags.google, saved.google);
 
   const asks = [
     ...(reach === undefined ? [REACH_ASK] : []),
     ...(admin === undefined ? [ADMIN_ASK] : []),
     ...(needsDomain && domain === undefined ? [DOMAIN_ASK] : []),
+    ...(needsDomain && google !== true ? [GOOGLE_ASK] : []),
   ];
 
   if (reach === undefined || admin === undefined || asks.length > 0) {
     return Resolutions.Asks({ asks });
   }
 
-  const google = pick(flags.google, saved.google) ?? false;
   const chosenGoogleDomain = pick(flags.googleDomain, saved.googleDomain);
 
   return Resolutions.Complete({
     answers: {
       admin,
       domain: needsDomain ? domain : undefined,
-      google,
-      googleDomain: google
-        ? (chosenGoogleDomain ?? emailDomain(admin))
-        : chosenGoogleDomain,
+      google: google ?? false,
+      googleDomain:
+        google === true
+          ? (chosenGoogleDomain ?? emailDomain(admin))
+          : chosenGoogleDomain,
       nightlyBackups: pick(flags.nightlyBackups, saved.nightlyBackups),
       reach,
     },

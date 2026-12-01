@@ -38,16 +38,17 @@ const answersFor = (
 });
 
 it.prop(
-  "PUBLIC_URL and BOARD_DOMAIN follow the reach",
-  { admin: Admin, domain: Host, reach: Reach },
-  ({ admin, domain, reach }) => {
-    const env = renderEnv(answersFor(reach, domain, admin));
+  "PUBLIC_URL, BOARD_DOMAIN and who may sign up follow the reach and Google",
+  { admin: Admin, domain: Host, google: Schema.Boolean, reach: Reach },
+  ({ admin, domain, google, reach }) => {
+    const env = renderEnv(answersFor(reach, domain, admin, { google }));
+    const firstPersonOwns = reach === "local" && !google;
     expect(env.PUBLIC_URL).toBe(
       reach === "local" ? "http://localhost:4100" : `https://${domain}`
     );
     expect(env.BOARD_DOMAIN).toBe(reach === "local" ? "" : domain);
-    expect(env.AUTH_SIGNUP).toBe("closed");
-    expect(env.BOARD_OWNERS).toBe(admin);
+    expect(env.AUTH_SIGNUP).toBe(firstPersonOwns ? "open" : "closed");
+    expect(env.BOARD_OWNERS).toBe(firstPersonOwns ? "" : admin);
   }
 );
 
