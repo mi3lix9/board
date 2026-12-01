@@ -6,3 +6,5 @@
 .agent_sources
 design-refs
 .env*
+.board
+backups

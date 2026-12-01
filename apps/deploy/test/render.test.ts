@@ -1,0 +1,140 @@
+import { expect, it } from "@effect/vitest";
+import { Schema } from "effect";
+
+import type { Answers } from "../src/model.js";
+import {
+  composeProfiles,
+  missingSecrets,
+  publicUrl,
+  renderEnv,
+  renderSecretsEnv,
+} from "../src/render.js";
+
+const Reach = Schema.Literals(["domain", "cloudflare", "local"]);
+
+const Admin = Schema.String.check(
+  Schema.isPattern(/^[a-z]{1,6}@[a-z]{1,6}\.com$/u)
+);
+
+const Host = Schema.String.check(
+  Schema.isPattern(/^[a-z]{1,6}\.example\.com$/u)
+);
+
+const Token = Schema.String.check(
+  Schema.isPattern(/^[A-Za-z0-9'$#"\\ _-]{1,24}$/u)
+);
+
+const answersFor = (
+  reach: Answers["reach"],
+  domain: string,
+  admin: string,
+  extra: Partial<Answers> = {}
+): Answers => ({
+  admin,
+  domain: reach === "local" ? undefined : domain,
+  google: false,
+  reach,
+  ...extra,
+});
+
+it.prop(
+  "PUBLIC_URL and BOARD_DOMAIN follow the reach",
+  { admin: Admin, domain: Host, reach: Reach },
+  ({ admin, domain, reach }) => {
+    const env = renderEnv(answersFor(reach, domain, admin));
+    expect(env.PUBLIC_URL).toBe(
+      reach === "local" ? "http://localhost:4100" : `https://${domain}`
+    );
+    expect(env.BOARD_DOMAIN).toBe(reach === "local" ? "" : domain);
+    expect(env.AUTH_SIGNUP).toBe("closed");
+    expect(env.BOARD_OWNERS).toBe(admin);
+  }
+);
+
+it.prop(
+  "COMPOSE_PROFILES names the reach and adds backup only when nightly is on",
+  { admin: Admin, domain: Host, nightly: Schema.Boolean, reach: Reach },
+  ({ admin, domain, nightly, reach }) => {
+    const profiles = composeProfiles(
+      answersFor(reach, domain, admin, { nightlyBackups: nightly })
+    )
+      .split(",")
+      .filter((name) => name !== "");
+
+    expect(profiles).toEqual([
+      ...(reach === "local" ? [] : [reach]),
+      ...(nightly ? ["backup"] : []),
+    ]);
+    expect(publicUrl(answersFor(reach, domain, admin))).toBe(
+      renderEnv(answersFor(reach, domain, admin)).PUBLIC_URL
+    );
+  }
+);
+
+it.prop(
+  "AUTH_PLATFORMS carries the Google client, domain and trust flags and survives quoting",
+  { admin: Admin, clientId: Token, clientSecret: Token, googleDomain: Host },
+  ({ admin, clientId, clientSecret, googleDomain }) => {
+    const answers = answersFor("local", "unused.example.com", admin, {
+      google: true,
+      googleDomain,
+    });
+
+    const rendered = renderSecretsEnv(answers, {
+      "google-client-id": clientId,
+      "google-client-secret": clientSecret,
+    });
+
+    expect(rendered.split("\n").filter((line) => line !== "")).toHaveLength(1);
+    const line = rendered.trimEnd();
+    expect(line.startsWith("AUTH_PLATFORMS='")).toBe(true);
+    expect(line.endsWith("'")).toBe(true);
+    const body = line.slice("AUTH_PLATFORMS='".length, -1);
+    expect(body).not.toContain("'");
+    expect(JSON.parse(body)).toEqual([
+      {
+        clientId,
+        clientSecret,
+        domains: [googleDomain],
+        id: "google",
+        issuer: "https://accounts.google.com",
+        name: "Google",
+        signup: "open",
+        trustEmail: true,
+      },
+    ]);
+  }
+);
+
+it.prop(
+  "TUNNEL_TOKEN appears only for cloudflare and Google settings only with --google",
+  { admin: Admin, domain: Host, reach: Reach, token: Token },
+  ({ admin, domain, reach, token }) => {
+    const rendered = renderSecretsEnv(answersFor(reach, domain, admin), {
+      "cloudflare-tunnel-token": token,
+      "google-client-id": "id",
+      "google-client-secret": "secret",
+    });
+
+    expect(rendered.includes("TUNNEL_TOKEN=")).toBe(reach === "cloudflare");
+    expect(rendered.includes("AUTH_PLATFORMS=")).toBe(false);
+  }
+);
+
+it.prop(
+  "missing secrets are exactly the ones the answers need",
+  { admin: Admin, domain: Host, google: Schema.Boolean, reach: Reach },
+  ({ admin, domain, google, reach }) => {
+    const missing = missingSecrets(
+      answersFor(reach, domain, admin, { google }),
+      {}
+    );
+
+    expect([...missing].toSorted()).toEqual(
+      [
+        ...(google ? ["google-client-id", "google-client-secret"] : []),
+        ...(reach === "cloudflare" ? ["cloudflare-tunnel-token"] : []),
+      ].toSorted()
+    );
+  }
+);
