@@ -24,7 +24,7 @@ Follow the README's Keep or cut steps.
 
 ## Phase 3: Alchemy on Docker
 
-- `apps/infra/alchemy.run.ts` swaps Workers, Durable Objects and D1 for `RivetDocker.SwarmControlPlane`, `RivetDocker.SwarmPool`, Postgres and the gateway. The R2 bucket and the Turbo cache stay on Cloudflare.
+- Superseded: the Docker Swarm + Rivet target was dropped. The app deploys with the root `docker-compose.yml` (Postgres, the server, Caddy or cloudflared) and `./board`. The R2 bucket, the Cloudflare target and the Turbo cache stay in Alchemy.
 - Rehost the existing catalog Domain model on `@alchemy.run/domain/Rivet` to prove the path, including a live read over WebSocket, before writing the board.
 - New `apps/server`: the gateway that composes the HTTP API + OpenAPI, RPC for the UI, MCP over Streamable HTTP, the SSE stream, Better Auth routes, and the web UI, and calls entities by id.
 
