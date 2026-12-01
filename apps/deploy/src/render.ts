@@ -59,18 +59,23 @@ export const authPlatforms = (answers: Answers, values: SecretValues) => {
     : [];
 };
 
+const envLines = (lines: readonly string[]) =>
+  lines.length === 0 ? "" : `${lines.join("\n")}\n`;
+
 export const renderSecretsEnv = (answers: Answers, values: SecretValues) => {
   const platforms = authPlatforms(answers, values);
   const token = values["cloudflare-tunnel-token"];
 
-  const lines = [
-    ...(platforms.length === 0
-      ? []
-      : [`AUTH_PLATFORMS=${singleQuoted(JSON.stringify(platforms))}`]),
-    ...(answers.reach === "cloudflare" && token !== undefined && token !== ""
-      ? [`TUNNEL_TOKEN=${singleQuoted(token)}`]
-      : []),
-  ];
-
-  return lines.length === 0 ? "" : `${lines.join("\n")}\n`;
+  return {
+    server: envLines(
+      platforms.length === 0
+        ? []
+        : [`AUTH_PLATFORMS=${singleQuoted(JSON.stringify(platforms))}`]
+    ),
+    tunnel: envLines(
+      answers.reach === "cloudflare" && token !== undefined && token !== ""
+        ? [`TUNNEL_TOKEN=${singleQuoted(token)}`]
+        : []
+    ),
+  };
 };

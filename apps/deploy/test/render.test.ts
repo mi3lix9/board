@@ -85,8 +85,11 @@ it.prop(
       "google-client-secret": clientSecret,
     });
 
-    expect(rendered.split("\n").filter((line) => line !== "")).toHaveLength(1);
-    const line = rendered.trimEnd();
+    expect(rendered.tunnel).toBe("");
+    expect(
+      rendered.server.split("\n").filter((line) => line !== "")
+    ).toHaveLength(1);
+    const line = rendered.server.trimEnd();
     expect(line.startsWith("AUTH_PLATFORMS='")).toBe(true);
     expect(line.endsWith("'")).toBe(true);
     const body = line.slice("AUTH_PLATFORMS='".length, -1);
@@ -107,7 +110,7 @@ it.prop(
 );
 
 it.prop(
-  "TUNNEL_TOKEN appears only for cloudflare and Google settings only with --google",
+  "TUNNEL_TOKEN reaches only the tunnel file, only for cloudflare, and Google settings only with --google",
   { admin: Admin, domain: Host, reach: Reach, token: Token },
   ({ admin, domain, reach, token }) => {
     const rendered = renderSecretsEnv(answersFor(reach, domain, admin), {
@@ -116,8 +119,13 @@ it.prop(
       "google-client-secret": "secret",
     });
 
-    expect(rendered.includes("TUNNEL_TOKEN=")).toBe(reach === "cloudflare");
-    expect(rendered.includes("AUTH_PLATFORMS=")).toBe(false);
+    expect(rendered.tunnel.includes("TUNNEL_TOKEN=")).toBe(
+      reach === "cloudflare"
+    );
+    expect(rendered.server.includes("TUNNEL_TOKEN=")).toBe(false);
+    expect(`${rendered.server}${rendered.tunnel}`).not.toContain(
+      "AUTH_PLATFORMS="
+    );
   }
 );
 

@@ -51,10 +51,17 @@ const renderSecrets = (answers: Answers) =>
     const state = yield* State;
     const values = yield* state.secretValues;
 
+    const rendered = renderSecretsEnv(answers, values);
+
     yield* state.ensureDirectory(state.path(".board"), 0o700);
     yield* state.write(
-      state.path(".board", "secrets.env"),
-      renderSecretsEnv(answers, values),
+      state.path(".board", "server.env"),
+      rendered.server,
+      0o600
+    );
+    yield* state.write(
+      state.path(".board", "tunnel.env"),
+      rendered.tunnel,
       0o600
     );
   });

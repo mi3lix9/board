@@ -34,7 +34,7 @@ All commands take `--json` (one JSON line on stdout). Exit `0` done, `1` failed 
 | `./board update` | `git pull --ff-only`, rebuild, restart, wait for health |
 | `./board backup [--nightly\|--no-nightly]` | Dump to `backups/`, or toggle the nightly service |
 
-State lives in `.board/` (answers in `setup.json`, one file per secret in `secrets/`, rendered `secrets.env`) and is gitignored.
+State lives in `.board/` (answers in `setup.json`, one file per secret in `secrets/`, rendered `server.env` for the server and `tunnel.env` for cloudflared) and is gitignored.
 
 ## Secrets
 
@@ -84,7 +84,7 @@ Restore into an empty database: `docker compose down -v` first on a fresh host, 
 
 ## Settings
 
-`.env.example` lists every setting with its default; `.env.schema` is the source. Compose passes them to the server. `.board/secrets.env` is read after `.env` and wins.
+`.env.example` lists every setting with its default; `.env.schema` is the source. Compose passes them to the server. `.board/server.env` is read after `.env` and wins.
 
 Integrations (Slack, Linear, GitHub, Telegram) stay off until configured. Set the provider's secrets and channel map, then register `PUBLIC_URL/api/v1/integrations/<provider>/webhook` with the provider.
 

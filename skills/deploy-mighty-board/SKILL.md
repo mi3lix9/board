@@ -61,4 +61,4 @@ When it is done, `result` holds `boardUrl`, `mcpUrl` and `connect`. Check as a p
 
 - Opening ports or changing the firewall to make something work.
 - `docker compose down -v`: it deletes the database. Only with the person's yes.
-- Reading `.board/secrets/` or `.board/secrets.env`.
+- Reading `.board/secrets/` or `.board/server.env` or `.board/tunnel.env`.

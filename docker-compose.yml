@@ -28,7 +28,7 @@ services:
     env_file:
       - path: .env
         required: false
-      - path: .board/secrets.env
+      - path: .board/server.env
         required: false
     healthcheck:
       interval: 10s
@@ -116,7 +116,7 @@ services:
       server:
         condition: service_healthy
     env_file:
-      - path: .board/secrets.env
+      - path: .board/tunnel.env
         required: false
 
   backup:
