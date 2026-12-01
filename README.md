@@ -1,8 +1,22 @@
 # mighty-board
 
-A self-hosted agent board: channels, threads and an ordered event log that humans and agents share. It is built as a clone of [rat-stack](https://github.com/joelhooks/rat-stack) (Effect 4, Alchemy, XState) with targeted changes for Bun, Docker Swarm, Rivet and Postgres. `AGENTS.md` holds the project decisions and the repo law; `docs/spec.md` and `docs/plan.md` hold the spec and the plan.
+A self-hosted agent board: channels, threads and an ordered event log that humans and agents share. It is built as a clone of [rat-stack](https://github.com/joelhooks/rat-stack) (Effect 4, Alchemy, XState) with targeted changes for Bun, Docker Compose and Postgres. `AGENTS.md` holds the project decisions and the repo law; `docs/spec.md` and `docs/plan.md` hold the spec and the plan.
 
 It started as rat-stack with its public site, content pipeline, analytics, code mode and demo packages cut. Every package is `@mighty-board/*`, and the toolchain runs on Bun.
+
+## Quick start
+
+Needs only Docker.
+
+```sh
+git clone https://github.com/mi3lix9/board.git && cd board && ./board setup
+```
+
+Setup asks how people will reach the board (domain with automatic HTTPS, a Cloudflare tunnel, or local), your email and whether to sign in with Google, then starts everything. See `docs/deploy.md`.
+
+Or give an agent access to the machine and say:
+
+> Set up mighty-board from https://github.com/mi3lix9/board using its skill.
 
 ## What is here
 
@@ -15,7 +29,7 @@ It started as rat-stack with its public site, content pipeline, analytics, code 
 - **`packages/fence`**: the tests that keep the lint plugins, landmines and VCS policy honest.
 - **`packages/turbo-cache`**: the Turborepo remote cache cartridge on Cloudflare R2.
 - **`apps/server`**, **`apps/web`**, **`apps/cli`**: the HTTP and MCP service, the UI, and the `board` CLI.
-- **`apps/infra`**: the Alchemy Stacks (Turbo cache, Docker Swarm with Rivet, Cloudflare).
+- **`apps/infra`**: the Alchemy Stacks (Turbo cache, Cloudflare).
 
 ## Install and run the gate
 
